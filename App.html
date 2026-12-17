@@ -2677,7 +2677,7 @@
             </div>
             <div class="col-md-2">
               <label class="form-label small fw-bold mb-1">CPF do Recebedor (Opcional):</label>
-              <input type="text" id="inputCpfMilitarCautela" class="form-control form-control-sm" placeholder="Automático ou opcional">
+              <input type="text" id="inputCpfMilitarCautela" class="form-control form-control-sm">
             </div>
             <div class="col-md-3">
               <label class="form-label small fw-bold mb-1"><i class="fa-regular fa-calendar-check text-primary me-1"></i> Previsão de Devolução:</label>
@@ -21232,7 +21232,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     window._seqBuscaCpfCautela = (window._seqBuscaCpfCautela || 0) + 1;
     const seqAtual = window._seqBuscaCpfCautela;
     inputCpf.value = '';
-    inputCpf.placeholder = 'Automático ou opcional';
+    inputCpf.placeholder = '';
 
     let opt = null;
     if (window.jQuery) {
@@ -21281,7 +21281,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       google.script.run
         .withSuccessHandler(cpfRetornado => {
           if (seqAtual !== window._seqBuscaCpfCautela) return;
-          inputCpf.placeholder = "Automático ou opcional";
+          inputCpf.placeholder = "";
           if (cpfRetornado) {
             const cpfL = String(cpfRetornado).replace(/\D/g, '');
             if (cpfL) {
@@ -21296,7 +21296,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         })
         .withFailureHandler(() => {
           if (seqAtual !== window._seqBuscaCpfCautela) return;
-          inputCpf.placeholder = "Automático ou opcional";
+          inputCpf.placeholder = "";
           inputCpf.value = '';
         })
         .buscarCpfMilitar(nomeMilitar, matriculaMilitar);
