@@ -3340,7 +3340,7 @@
             </button>
             <button class="btn btn-sm btn-outline-primary py-1 px-3 fw-bold" onclick="marcarTodosBase(true)">Marcar Todos</button>
             <button class="btn btn-sm btn-outline-secondary py-1 px-3 fw-bold" onclick="marcarTodosBase(false)">Desmarcar</button>
-            <button class="btn btn-sm btn-warning fw-bold text-dark py-1 px-3" onclick="abrirModalEdicaoLoteBase()">
+            <button class="btn btn-sm btn-warning fw-bold text-dark py-1 px-3" id="btnEditarLoteBase" onclick="abrirModalEdicaoLoteBase()">
               <i class="fa-solid fa-pen-to-square me-1"></i> Editar Lote
             </button>
             <button class="btn btn-sm btn-danger fw-bold py-1 px-3" id="btnExcluirMarcadosBase" onclick="excluirMarcadosBase()">
@@ -4681,7 +4681,7 @@
 </div>
 
 <div class="modal fade" id="modalEdicaoLivre" tabindex="-1">
-  <div class="modal-dialog modal-lg">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header bg-primary text-white">
         <h5 class="modal-title fw-bold"><i class="fa-solid fa-pen-to-square me-2"></i> Edição de Registro - <span id="lblItemEdicaoId"></span></h5>
@@ -4755,6 +4755,36 @@
               <label class="form-label small fw-bold">Nº de Série</label>
               <input type="text" class="form-control form-control-sm text-uppercase" id="edit_serie" placeholder="DIGITE O Nº DE SÉRIE...">
             </div>
+
+            <div class="col-12 mt-2">
+              <hr class="my-1">
+              <div class="small fw-bold text-primary"><i class="fa-solid fa-sliders me-1"></i> Especificações Técnicas e Fornecedor</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Tipo</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="edit_tipo" placeholder="Ex: PORTÁTIL, FIXO...">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Cor</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="edit_cor" placeholder="Ex: VERMELHO, PRETO...">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Marca</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="edit_marca" placeholder="Ex: MSA, STIHL...">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold">Modelo</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="edit_modelo" placeholder="Ex: G1, MS 382...">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Fornecedor</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="edit_fornecedor" placeholder="Nome / Razão Social do fornecedor...">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Contato Fornecedor</label>
+              <input type="text" class="form-control form-control-sm" id="edit_contatoFornecedor" placeholder="Telefone, e-mail ou responsável...">
+            </div>
+
             <div class="col-12">
               <label class="form-label small fw-bold">Observações</label>
               <textarea class="form-control form-control-sm" id="edit_observacao" rows="2"></textarea>
@@ -4771,7 +4801,7 @@
 </div>
 
 <div class="modal fade" id="modalEdicaoLoteBase" tabindex="-1">
-  <div class="modal-dialog modal-lg">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header bg-warning text-dark">
         <h5 class="modal-title fw-bold"><i class="fa-solid fa-pen-to-square me-2"></i> Edição em Lote (<span id="qtdLoteBaseBadge">0</span> itens)</h5>
@@ -4826,6 +4856,40 @@
               <label class="form-label small fw-bold">Novo Processo SEI</label>
               <input type="text" class="form-control form-control-sm" id="lote_sei" placeholder="(Deixe em branco para não alterar)">
               <div class="form-text text-muted" style="font-size: 0.72rem;">Preencha para atualizar o SEI dos itens marcados, ou digite <code>__LIMPAR__</code> para apagar.</div>
+            </div>
+
+            <div class="col-12 mt-2">
+              <hr class="my-1">
+              <div class="small fw-bold text-primary"><i class="fa-solid fa-sliders me-1"></i> Especificações Técnicas e Fornecedor</div>
+              <div class="form-text text-muted mt-0" style="font-size: 0.72rem;">Deixe em branco para não alterar, ou digite <code>__LIMPAR__</code> para apagar o campo nos itens selecionados.</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Nº de Série</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="lote_serie" placeholder="(Não alterar)">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Tipo</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="lote_tipo" placeholder="(Não alterar)">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Cor</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="lote_cor" placeholder="(Não alterar)">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Marca</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="lote_marca" placeholder="(Não alterar)">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Modelo</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="lote_modelo" placeholder="(Não alterar)">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Fornecedor</label>
+              <input type="text" class="form-control form-control-sm text-uppercase" id="lote_fornecedor" placeholder="(Não alterar)">
+            </div>
+            <div class="col-md-12">
+              <label class="form-label small fw-bold">Contato Fornecedor</label>
+              <input type="text" class="form-control form-control-sm" id="lote_contatoFornecedor" placeholder="(Deixe em branco para não alterar — Telefone, e-mail ou responsável)">
             </div>
           </div>
           <div class="modal-footer px-0 pb-0 mt-4 border-0">
@@ -5248,6 +5312,14 @@
       cor: "warning"
     },
     {
+      id: "editar_materiais",
+      nome: "Edição de Dados Cadastrais de Materiais",
+      descricao: "Permite editar informações dos materiais (série, tipo, cor, marca, modelo, fornecedor, SEI, etc.) na Base de Dados e na aba Armazenamento (restrito à própria OME)",
+      icone: "fa-solid fa-pen-to-square",
+      badgeTexto: "Editar Materiais",
+      cor: "primary"
+    },
+    {
       id: "descarregar_material",
       nome: "Descarregamento Definitivo de Material (Processo SEI)",
       descricao: "Permite realizar a baixa patrimonial e descarregamento definitivo com Processo SEI",
@@ -5448,7 +5520,7 @@
 
     if (ehComandanteGlobal()) {
       const permsComandante = [
-        "movimentar_arvore", "gerenciar_locais", "alterar_status", "descarregar_material", 
+        "movimentar_arvore", "gerenciar_locais", "alterar_status", "editar_materiais", "descarregar_material", 
         "acautelamento", "transferir_ome", "recebimento_cint", "movimentacao_estoque", 
         "validar_checklist", "checklist_toda_ome", "importar_exportar_excel", 
         "abertura_chamados", "visualizar_dashboard", "base_dados"
@@ -13927,6 +13999,13 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
       selOme.disabled = true;
     }
 
+    // Esconde o botão de editar lote se não tiver permissão de edição de materiais
+    const btnEditarLote = document.getElementById('btnEditarLoteBase');
+    if (btnEditarLote) {
+      const podeEditarBaseInit = (typeof verificarPermissaoEditarMateriais === 'function') ? verificarPermissaoEditarMateriais() : (ehAdmin || ehComandanteGlobal());
+      btnEditarLote.style.display = podeEditarBaseInit ? 'inline-block' : 'none';
+    }
+
     // Esconde o botão de excluir marcados se não for admin
     const btnExcluir = document.getElementById('btnExcluirMarcadosBase');
     if (btnExcluir) {
@@ -14430,7 +14509,7 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
               <td><small>PAT: ${r.nPatrimonio || '-'}<br>SEI: ${linkSei}${badgeSerie}</small></td>
               <td class="text-center text-nowrap">
                 <button class="btn btn-sm btn-outline-info py-0 px-2 me-1" title="Ver Histórico de Movimentações" onclick="abrirModalHistoricoItem('${r.item}')"><i class="fa-solid fa-clock-rotate-left"></i></button>
-                <button class="btn btn-sm btn-outline-primary py-0 px-2" title="Editar" onclick="abrirEdicaoLivre(${idx})"><i class="fa-solid fa-pen-to-square"></i></button>
+                ${((typeof verificarPermissaoEditarMateriais === 'function') ? verificarPermissaoEditarMateriais() : (ehAdminGlobal() || ehComandanteGlobal())) ? `<button class="btn btn-sm btn-outline-primary py-0 px-2" title="Editar" onclick="abrirEdicaoLivre(${idx})"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
               </td>
             </tr>`;
         });
@@ -14491,9 +14570,39 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
   function abrirEdicaoLivre(index) {
     const reg = cacheRegistrosBase[index];
     if (!reg) return;
+    abrirEdicaoLivreComObjeto(reg, 'base');
+  }
 
-    document.getElementById('edit_item_id').value = reg.item;
-    document.getElementById('lblItemEdicaoId').innerText = reg.item;
+  function abrirEdicaoLivreComObjeto(reg, origem = 'base') {
+    if (!reg) return;
+
+    const podeEditar = (typeof verificarPermissaoEditarMateriais === 'function')
+      ? verificarPermissaoEditarMateriais()
+      : (ehAdminGlobal() || ehComandanteGlobal());
+    if (!podeEditar) {
+      Swal.fire('Acesso Restrito', 'Você não possui atribuição para editar dados cadastrais de materiais.', 'error');
+      return;
+    }
+
+    const ehAdmin = typeof ehAdminGlobal === 'function' ? ehAdminGlobal() : ((PERFIL_GLOBAL || '').toLowerCase().includes('admin'));
+    const omeOficial = (typeof obterNomeOficialOme === 'function' && reg.unidade)
+      ? obterNomeOficialOme(reg.unidade)
+      : (reg.unidade || '');
+
+    if (!ehAdmin && omeOficial) {
+      const omeUsuario = (typeof obterNomeOficialOme === 'function' && OME_GLOBAL)
+        ? obterNomeOficialOme(OME_GLOBAL)
+        : (OME_GLOBAL || '');
+      if (!omeUsuario || omeOficial.trim().toUpperCase() !== omeUsuario.trim().toUpperCase()) {
+        Swal.fire('Acesso Restrito', `Você só possui permissão para editar materiais pertencentes à sua Unidade (${omeUsuario || 'SEM OME'}).`, 'warning');
+        return;
+      }
+    }
+
+    window._origemEdicaoLivre = origem || 'base';
+
+    document.getElementById('edit_item_id').value = reg.item || '';
+    document.getElementById('lblItemEdicaoId').innerText = reg.item || '';
     document.getElementById('edit_objeto').value = reg.objeto || '';
     document.getElementById('edit_status').value = reg.status || 'ECD';
 
@@ -14507,10 +14616,6 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     }
     selUnidade.innerHTML = htmlOmes;
 
-    const omeOficial = (typeof obterNomeOficialOme === 'function' && reg.unidade) 
-      ? obterNomeOficialOme(reg.unidade) 
-      : (reg.unidade || '');
-
     if (omeOficial && !Array.from(selUnidade.options).some(opt => opt.value === omeOficial)) {
       const optExtra = document.createElement('option');
       optExtra.value = omeOficial;
@@ -14520,25 +14625,34 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     selUnidade.value = omeOficial || '';
 
     // Permissões: apenas perfil Administrador pode alterar a OME de lotação do item
-    const perfilLower = (PERFIL_GLOBAL || "").trim().toLowerCase();
-    const ehAdmin = perfilLower === "administrador" || perfilLower.includes("admin");
     selUnidade.disabled = !ehAdmin;
 
+    const patVal = (reg.nPatrimonio !== undefined && reg.nPatrimonio !== null)
+      ? reg.nPatrimonio
+      : (reg.patrimonio && reg.patrimonio !== '-' ? reg.patrimonio : '');
+    const seiVal = (reg.seiCompra !== undefined && reg.seiCompra !== null)
+      ? reg.seiCompra
+      : (reg.sei && reg.sei !== '-' ? reg.sei : '');
+
     document.getElementById('edit_subunidade').value = reg.subunidade || '';
-    document.getElementById('edit_patrimonio').value = reg.nPatrimonio || '';
+    document.getElementById('edit_patrimonio').value = patVal;
     const elEditSerie = document.getElementById('edit_serie');
     if (elEditSerie) elEditSerie.value = extrairSerieItem(reg) || reg.nSerie || '';
-    document.getElementById('edit_sei').value = reg.seiCompra || '';
+    document.getElementById('edit_sei').value = seiVal;
     document.getElementById('edit_efisco').value = reg.codEfisco || '';
     document.getElementById('edit_bemPermanente').value = reg.bemPermanente || 'SIM';
+    if (document.getElementById('edit_tipo')) document.getElementById('edit_tipo').value = reg.tipo || '';
+    if (document.getElementById('edit_cor')) document.getElementById('edit_cor').value = reg.cor || '';
+    if (document.getElementById('edit_marca')) document.getElementById('edit_marca').value = reg.marca || '';
+    if (document.getElementById('edit_modelo')) document.getElementById('edit_modelo').value = reg.modelo || '';
+    if (document.getElementById('edit_fornecedor')) document.getElementById('edit_fornecedor').value = reg.fornecedor || '';
+    if (document.getElementById('edit_contatoFornecedor')) document.getElementById('edit_contatoFornecedor').value = reg.contatoFornecedor || '';
     document.getElementById('edit_observacao').value = reg.observacao || '';
 
     // Carrega a estrutura de locais (Subunidades, Setores e Locais) para a OME selecionada
     carregarEstruturaLocaisEdicaoLivre(omeOficial, reg.setor || '', reg.local || '');
 
-    if (!window.modalEdicaoLivreInstance) {
-      window.modalEdicaoLivreInstance = new bootstrap.Modal(document.getElementById('modalEdicaoLivre'));
-    }
+    window.modalEdicaoLivreInstance = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEdicaoLivre'));
     window.modalEdicaoLivreInstance.show();
   }
 
@@ -14620,6 +14734,12 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
       seiCompra: document.getElementById('edit_sei').value,
       codEfisco: document.getElementById('edit_efisco').value,
       bemPermanente: document.getElementById('edit_bemPermanente').value,
+      tipo: document.getElementById('edit_tipo') ? document.getElementById('edit_tipo').value.trim().toUpperCase() : '',
+      cor: document.getElementById('edit_cor') ? document.getElementById('edit_cor').value.trim().toUpperCase() : '',
+      marca: document.getElementById('edit_marca') ? document.getElementById('edit_marca').value.trim().toUpperCase() : '',
+      modelo: document.getElementById('edit_modelo') ? document.getElementById('edit_modelo').value.trim().toUpperCase() : '',
+      fornecedor: document.getElementById('edit_fornecedor') ? document.getElementById('edit_fornecedor').value.trim().toUpperCase() : '',
+      contatoFornecedor: document.getElementById('edit_contatoFornecedor') ? document.getElementById('edit_contatoFornecedor').value.trim() : '',
       observacao: document.getElementById('edit_observacao').value,
       usuario: (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual) ? usuarioSessaoAtual : null
     };
@@ -14627,13 +14747,22 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     Swal.fire({ title: 'Salvando alterações...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
     google.script.run
       .withSuccessHandler(res => {
-        Swal.fire({ icon: 'success', title: 'Atualizado!', text: res, timer: 1200, showConfirmButton: false });
-        window.modalEdicaoLivreInstance.hide();
+        const origem = window._origemEdicaoLivre || 'base';
+        if (window.modalEdicaoLivreInstance) window.modalEdicaoLivreInstance.hide();
         window._cacheArmazenamentoOme = {};
         if (typeof carregarLocaisArvoreGeral === 'function') {
           carregarLocaisArvoreGeral(true);
         }
-        carregarDadosTabelaBaseAdmin();
+        if (origem === 'armazenamento') {
+          Swal.fire({ icon: 'success', title: 'Atualizado!', text: res, timer: 1200, showConfirmButton: false }).then(() => {
+            if (typeof reabrirModalArmazenamentoAposEdicao === 'function') {
+              reabrirModalArmazenamentoAposEdicao();
+            }
+          });
+        } else {
+          Swal.fire({ icon: 'success', title: 'Atualizado!', text: res, timer: 1200, showConfirmButton: false });
+          carregarDadosTabelaBaseAdmin();
+        }
       })
       .withFailureHandler(err => Swal.fire('Erro', err.message, 'error'))
       .atualizarRegistro(dadosAtualizados);
@@ -15128,20 +15257,40 @@ function renderizarTimelineEmElemento(dados, ids) {
       .getHistoricoMovimentacaoItem(idItem);
   }
 
-  function abrirModalEdicaoLoteBase() {
-    const marcados = Array.from(document.querySelectorAll('.check-item-base:checked')).map(cb => cb.value);
+  function abrirModalEdicaoLoteBase(idsExternos = null, origem = 'base', omeExterna = '') {
+    const podeEditar = (typeof verificarPermissaoEditarMateriais === 'function')
+      ? verificarPermissaoEditarMateriais()
+      : (ehAdminGlobal() || ehComandanteGlobal());
+    if (!podeEditar) {
+      Swal.fire('Acesso Restrito', 'Você não possui atribuição para editar dados cadastrais de materiais.', 'error');
+      return;
+    }
+
+    const marcados = Array.isArray(idsExternos)
+      ? idsExternos
+      : Array.from(document.querySelectorAll('.check-item-base:checked')).map(cb => cb.value);
     if (marcados.length === 0) { Swal.fire('Atenção', 'Selecione ao menos um item.', 'warning'); return; }
-    
+
+    window._origemEdicaoLote = origem || 'base';
+    window._idsLoteEdicaoExterno = Array.isArray(idsExternos) ? marcados : null;
+
     document.getElementById('qtdLoteBaseBadge').innerText = marcados.length;
     document.getElementById('formEdicaoLoteBase').reset();
-    if (document.getElementById('lote_sei')) document.getElementById('lote_sei').value = '';
-
-    let omeDosItens = "";
-    marcados.forEach(idItem => {
-      const reg = cacheRegistrosBase.find(r => String(r.item) === String(idItem));
-      if (reg && reg.unidade) omeDosItens = reg.unidade;
+    ['lote_sei', 'lote_serie', 'lote_tipo', 'lote_cor', 'lote_marca', 'lote_modelo', 'lote_fornecedor', 'lote_contatoFornecedor'].forEach(idEl => {
+      const el = document.getElementById(idEl);
+      if (el) el.value = '';
     });
 
+    let omeDosItens = omeExterna || "";
+    if (!omeDosItens) {
+      marcados.forEach(idItem => {
+        const reg = cacheRegistrosBase.find(r => String(r.item) === String(idItem));
+        if (reg && reg.unidade) omeDosItens = reg.unidade;
+      });
+    }
+    if (!omeDosItens && OME_GLOBAL) omeDosItens = OME_GLOBAL;
+
+    const ehAdmin = typeof ehAdminGlobal === 'function' ? ehAdminGlobal() : false;
     let htmlOmes = '<option value="">(Não alterar)</option>';
     if (typeof listaOficialOmes !== 'undefined' && Array.isArray(listaOficialOmes)) {
       listaOficialOmes.forEach(u => {
@@ -15150,10 +15299,12 @@ function renderizarTimelineEmElemento(dados, ids) {
     }
     const selectOme = document.getElementById('lote_unidade');
     selectOme.innerHTML = htmlOmes;
-    selectOme.value = omeDosItens || "";
+    selectOme.value = ehAdmin ? "" : "";
+    selectOme.disabled = !ehAdmin;
 
     aoMudarOmeEdicaoLoteBase(omeDosItens);
 
+    modalEdicaoLoteBaseInstance = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEdicaoLoteBase'));
     modalEdicaoLoteBaseInstance.show();
   }
 
@@ -15206,16 +15357,36 @@ function renderizarTimelineEmElemento(dados, ids) {
 
   function salvarEdicaoLoteBase(e) {
     e.preventDefault();
-    const marcados = Array.from(document.querySelectorAll('.check-item-base:checked')).map(cb => cb.value);
-    const valSei = document.getElementById('lote_sei') ? document.getElementById('lote_sei').value.trim() : '';
+    const origem = window._origemEdicaoLote || 'base';
+    const marcados = (origem === 'armazenamento' && Array.isArray(window._idsLoteEdicaoExterno))
+      ? window._idsLoteEdicaoExterno
+      : Array.from(document.querySelectorAll('.check-item-base:checked')).map(cb => cb.value);
+
+    const lerLoteTxt = (idEl, maiusculo = false) => {
+      const el = document.getElementById(idEl);
+      if (!el) return '';
+      const v = el.value.trim();
+      if (!v) return '';
+      if (v.toUpperCase() === '__LIMPAR__') return '__LIMPAR__';
+      return maiusculo ? v.toUpperCase() : v;
+    };
+
+    const ehAdmin = typeof ehAdminGlobal === 'function' ? ehAdminGlobal() : false;
     const novosDados = {
       statusConservacao: document.getElementById('lote_status').value,
-      unidade: document.getElementById('lote_unidade').value,
+      unidade: ehAdmin ? document.getElementById('lote_unidade').value : '',
       subunidade: document.getElementById('lote_subunidade').value,
       setor: document.getElementById('lote_setor').value,
       localArmazenamento: document.getElementById('lote_local').value,
       bemPermanente: document.getElementById('lote_bemPermanente').value,
-      seiCompra: valSei,
+      seiCompra: lerLoteTxt('lote_sei', false),
+      nSerie: lerLoteTxt('lote_serie', true),
+      tipo: lerLoteTxt('lote_tipo', true),
+      cor: lerLoteTxt('lote_cor', true),
+      marca: lerLoteTxt('lote_marca', true),
+      modelo: lerLoteTxt('lote_modelo', true),
+      fornecedor: lerLoteTxt('lote_fornecedor', true),
+      contatoFornecedor: lerLoteTxt('lote_contatoFornecedor', false),
       usuario: (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual) ? usuarioSessaoAtual : null
     };
 
@@ -15228,13 +15399,21 @@ function renderizarTimelineEmElemento(dados, ids) {
     Swal.fire({ title: 'Atualizando lote...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
     google.script.run
       .withSuccessHandler(res => {
-        Swal.fire('Sucesso!', res, 'success');
-        modalEdicaoLoteBaseInstance.hide();
+        if (modalEdicaoLoteBaseInstance) modalEdicaoLoteBaseInstance.hide();
         window._cacheArmazenamentoOme = {};
         if (typeof carregarLocaisArvoreGeral === 'function') {
           carregarLocaisArvoreGeral(true);
         }
-        carregarDadosTabelaBaseAdmin();
+        if (origem === 'armazenamento') {
+          Swal.fire({ icon: 'success', title: 'Sucesso!', text: res, timer: 1300, showConfirmButton: false }).then(() => {
+            if (typeof reabrirModalArmazenamentoAposEdicao === 'function') {
+              reabrirModalArmazenamentoAposEdicao();
+            }
+          });
+        } else {
+          Swal.fire('Sucesso!', res, 'success');
+          carregarDadosTabelaBaseAdmin();
+        }
       })
       .withFailureHandler(err => Swal.fire('Erro', err.message, 'error'))
       .atualizarLotePorIds(marcados, novosDados);
@@ -15334,7 +15513,7 @@ function renderizarTimelineEmElemento(dados, ids) {
           <td><small>PAT: ${r.nPatrimonio || '-'}<br>SEI: ${linkSei}${badgeSerie}</small></td>
           <td class="text-center text-nowrap">
             <button class="btn btn-sm btn-outline-info py-0 px-2 me-1" title="Ver Histórico de Movimentações" onclick="abrirModalHistoricoItem('${r.item}')"><i class="fa-solid fa-clock-rotate-left"></i></button>
-            <button class="btn btn-sm btn-outline-primary py-0 px-2" title="Editar" onclick="abrirEdicaoLivre(${idx})"><i class="fa-solid fa-pen-to-square"></i></button>
+            ${((typeof verificarPermissaoEditarMateriais === 'function') ? verificarPermissaoEditarMateriais() : (ehAdminGlobal() || ehComandanteGlobal())) ? `<button class="btn btn-sm btn-outline-primary py-0 px-2" title="Editar" onclick="abrirEdicaoLivre(${idx})"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
           </td>
         </tr>`;
     });
@@ -17143,6 +17322,12 @@ function renderizarTimelineEmElemento(dados, ids) {
   }
 
   function renderizarModalGerenciamentoItens(nomeMaterial, itens) {
+    window._itensModalArmazenamento = itens || [];
+    window._ctxModalArmazenamento = {
+      nomeMaterial: nomeMaterial,
+      ids: (itens || []).map(it => it.item)
+    };
+
     const itensAtivos = (itens || []).filter(it => (it.status || '').toUpperCase() !== 'DESCARREGADO');
     const itensDescarregados = (itens || []).filter(it => (it.status || '').toUpperCase() === 'DESCARREGADO');
 
@@ -17150,6 +17335,10 @@ function renderizarTimelineEmElemento(dados, ids) {
     const isAdmin = perfilUser.toLowerCase().includes("administrador") || perfilUser.toLowerCase().includes("admin");
     const podeAlterarStatus = (typeof verificarPermissaoAlterarStatus === 'function') ? verificarPermissaoAlterarStatus() : (isAdmin || perfilUser.toLowerCase().includes("chefe"));
     const podeDescarregar = (typeof verificarPermissaoDescarregamento === 'function') ? verificarPermissaoDescarregamento() : (isAdmin || perfilUser.toLowerCase().includes("chefe"));
+    const podeEditarMateriais = (typeof verificarPermissaoEditarMateriais === 'function') ? verificarPermissaoEditarMateriais() : (isAdmin || ehComandanteGlobal());
+    const omeUsuarioNorm = (typeof obterNomeOficialOme === 'function' && OME_GLOBAL)
+      ? obterNomeOficialOme(OME_GLOBAL).trim().toUpperCase()
+      : String(OME_GLOBAL || '').trim().toUpperCase();
 
     const temSerie = (itens || []).some(it => {
       const s = extrairSerieItem(it) || it.nSerie;
@@ -17170,6 +17359,11 @@ function renderizarTimelineEmElemento(dados, ids) {
     let linhasAtivosHtml = '';
     itensAtivos.forEach(item => {
       const numSerieItem = extrairSerieItem(item) || (item.nSerie && item.nSerie !== '-' && item.nSerie !== 'null' ? item.nSerie : '');
+      const omeItemNorm = (typeof obterNomeOficialOme === 'function' && item.unidade)
+        ? obterNomeOficialOme(item.unidade).trim().toUpperCase()
+        : String(item.unidade || '').trim().toUpperCase();
+      const podeEditarEsteItem = podeEditarMateriais && (isAdmin || !omeItemNorm || (omeUsuarioNorm && omeItemNorm === omeUsuarioNorm));
+      const botaoEditar = podeEditarEsteItem ? `<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 me-1" title="Editar Dados do Material" onclick="abrirEdicaoLivreDoArmazenamento('${item.item}')"><i class="fa-solid fa-pen-to-square"></i></button>` : '';
       const botaoExcluir = isAdmin ? `<button class="btn btn-sm btn-danger py-0 px-2 ms-1" title="Excluir Item" onclick="excluirItemUnitario('${item.item}')"><i class="fa-solid fa-trash"></i></button>` : '';
       const botaoDescarregar = podeDescarregar ? `<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 ms-1" title="Descarregar Material (Definitivo)" onclick="iniciarDescarregamentoUnitario('${item.item}', '${String(nomeMaterial).replace(/'/g, "\\'")}', '${String(item.patrimonio || '').replace(/'/g, "\\'")}')"><i class="fa-solid fa-box-archive"></i></button>` : '';
 
@@ -17185,7 +17379,7 @@ function renderizarTimelineEmElemento(dados, ids) {
             <option value="ACAUTELADO" ${item.status === 'ACAUTELADO' ? 'selected' : ''}>Acautelado</option>
           </select>
         `;
-        botaoSalvar = `<button type="button" class="btn btn-sm btn-primary py-0 px-2 me-1 btn-salvar-item-unitario" title="Salvar Alteração" data-item="${item.item}"><i class="fa-solid fa-check"></i></button>`;
+        botaoSalvar = `<button type="button" class="btn btn-sm btn-primary py-0 px-2 me-1 btn-salvar-item-unitario" title="Salvar Alteração de Status" data-item="${item.item}"><i class="fa-solid fa-check"></i></button>`;
       } else {
         let corBadge = item.status === 'ECD' ? 'success' : (item.status === 'SCD' ? 'danger' : 'warning text-dark');
         colunaStatus = `<span class="badge bg-${corBadge} w-100 py-2">${item.status}</span>`;
@@ -17201,6 +17395,7 @@ function renderizarTimelineEmElemento(dados, ids) {
           <td>${colunaStatus}</td>
           <td class="text-center text-nowrap">
             <button type="button" class="btn btn-sm btn-outline-info py-0 px-2 me-1" title="Ver Linha do Tempo / Histórico" onclick="alternarAbaModalGerenciamento('historico', '${item.item}')"><i class="fa-solid fa-clock-rotate-left"></i></button>
+            ${botaoEditar}
             ${botaoSalvar}
             ${botaoDescarregar}
             ${botaoExcluir}
@@ -17229,8 +17424,15 @@ function renderizarTimelineEmElemento(dados, ids) {
         </tr>`;
     });
 
+    const podeEditarAlgumItem = podeEditarMateriais && itensAtivos.some(it => {
+      const omeIt = (typeof obterNomeOficialOme === 'function' && it.unidade)
+        ? obterNomeOficialOme(it.unidade).trim().toUpperCase()
+        : String(it.unidade || '').trim().toUpperCase();
+      return isAdmin || !omeIt || (omeUsuarioNorm && omeIt === omeUsuarioNorm);
+    });
+    const botaoLoteEditarDados = podeEditarAlgumItem ? `<button class="btn btn-sm btn-primary fw-bold py-0 px-2" onclick="abrirEdicaoLoteDoArmazenamento()" title="Editar dados cadastrais (série, tipo, cor, marca, modelo, fornecedor, SEI, etc.)"><i class="fa-solid fa-pen-to-square me-1"></i> Editar</button>` : '';
     const botaoLoteExcluir = isAdmin ? `<button class="btn btn-sm btn-danger fw-bold py-0 px-2" onclick="excluirLoteDetalhes()">Excluir Marcados</button>` : '';
-    const botaoLoteEditar = podeAlterarStatus ? `<button class="btn btn-sm btn-warning fw-bold text-dark py-0 px-2" onclick="aplicarEdicaoLoteDetalhes()"><i class="fa-solid fa-pen-to-square me-1"></i> Editar Lote</button>` : '';
+    const botaoLoteEditar = podeAlterarStatus ? `<button class="btn btn-sm btn-warning fw-bold text-dark py-0 px-2" onclick="aplicarEdicaoLoteDetalhes()"><i class="fa-solid fa-tags me-1"></i> Status Lote</button>` : '';
     const botaoLoteDescarregar = podeDescarregar ? `<button class="btn btn-sm btn-outline-danger fw-bold py-0 px-2" onclick="iniciarDescarregamentoLoteModal()"><i class="fa-solid fa-box-archive me-1"></i> Descarregar Marcados</button>` : '';
 
     const conteudoModalHtml = `
@@ -17267,6 +17469,7 @@ function renderizarTimelineEmElemento(dados, ids) {
               <div class="d-flex gap-2 flex-wrap">
                 <button class="btn btn-sm btn-outline-primary py-0" onclick="marcarTodosDetalhes(true)">Marcar Todos</button>
                 <button class="btn btn-sm btn-outline-secondary py-0" onclick="marcarTodosDetalhes(false)">Desmarcar</button>
+                ${botaoLoteEditarDados}
                 ${botaoLoteEditar}
                 ${botaoLoteDescarregar}
                 ${botaoLoteExcluir}
@@ -17283,7 +17486,7 @@ function renderizarTimelineEmElemento(dados, ids) {
                     <th>Patrimônio</th>
                     <th>SEI Compra</th>
                     <th style="width: 140px;">Status</th>
-                    <th style="width: 110px;" class="text-center">Ações</th>
+                    <th style="width: 155px;" class="text-center">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -17396,7 +17599,7 @@ function renderizarTimelineEmElemento(dados, ids) {
     Swal.fire({
       title: `<i class="fa-solid fa-list-ul me-2"></i> ${formatarDescricaoViaturaVisual(nomeMaterial, '')}`,
       html: conteudoModalHtml,
-      width: '900px',
+      width: '960px',
       showConfirmButton: false,
       showCloseButton: true,
       didOpen: () => {
@@ -17405,6 +17608,67 @@ function renderizarTimelineEmElemento(dados, ids) {
         }
       }
     });
+  }
+
+  function abrirEdicaoLivreDoArmazenamento(itemId) {
+    const podeEditar = (typeof verificarPermissaoEditarMateriais === 'function')
+      ? verificarPermissaoEditarMateriais()
+      : (ehAdminGlobal() || ehComandanteGlobal());
+    if (!podeEditar) {
+      Swal.fire('Acesso Restrito', 'Você não possui atribuição para editar dados cadastrais de materiais.', 'error');
+      return;
+    }
+    const lista = window._itensModalArmazenamento || [];
+    const item = lista.find(it => String(it.item) === String(itemId));
+    if (!item) return;
+
+    Swal.close();
+    setTimeout(() => {
+      abrirEdicaoLivreComObjeto(item, 'armazenamento');
+    }, 120);
+  }
+
+  function abrirEdicaoLoteDoArmazenamento() {
+    const podeEditar = (typeof verificarPermissaoEditarMateriais === 'function')
+      ? verificarPermissaoEditarMateriais()
+      : (ehAdminGlobal() || ehComandanteGlobal());
+    if (!podeEditar) {
+      Swal.fire('Acesso Restrito', 'Você não possui atribuição para editar dados cadastrais de materiais.', 'error');
+      return;
+    }
+
+    const listaAtivos = (window._itensModalArmazenamento || []).filter(it => (it.status || '').toUpperCase() !== 'DESCARREGADO');
+    let marcados = Array.from(document.querySelectorAll('.check-item-detalhe:checked')).map(cb => cb.value);
+
+    if (marcados.length === 0 && listaAtivos.length === 1) {
+      abrirEdicaoLivreDoArmazenamento(listaAtivos[0].item);
+      return;
+    }
+    if (marcados.length === 0) {
+      Swal.fire('Atenção', 'Selecione ao menos um item na tabela para editar em lote, ou clique no ícone de lápis da linha desejada.', 'warning');
+      return;
+    }
+
+    const primeiro = listaAtivos.find(it => String(it.item) === String(marcados[0])) || listaAtivos[0];
+    const omeRef = (primeiro && primeiro.unidade) ? primeiro.unidade : (OME_GLOBAL || '');
+
+    Swal.close();
+    setTimeout(() => {
+      abrirModalEdicaoLoteBase(marcados, 'armazenamento', omeRef);
+    }, 120);
+  }
+
+  function reabrirModalArmazenamentoAposEdicao() {
+    const ctx = window._ctxModalArmazenamento;
+    if (!ctx || !Array.isArray(ctx.ids) || ctx.ids.length === 0) return;
+
+    google.script.run
+      .withSuccessHandler(itensDetalhes => {
+        if (itensDetalhes && itensDetalhes.length > 0) {
+          renderizarModalGerenciamentoItens(ctx.nomeMaterial, itensDetalhes);
+        }
+      })
+      .getDetalhesItensPorIds(ctx.ids);
   }
 
     function marcarTodosDetalhes(marcar) {
@@ -25670,7 +25934,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
               usuarioSessaoAtual.ome = res.value.novaOme;
               usuarioSessaoAtual.subunidade = res.value.novaSubunidade || "GERAL";
               const permsComandantePadrao = [
-                "movimentar_arvore", "gerenciar_locais", "alterar_status", "descarregar_material", 
+                "movimentar_arvore", "gerenciar_locais", "alterar_status", "editar_materiais", "descarregar_material", 
                 "acautelamento", "transferir_ome", "recebimento_cint", "movimentacao_estoque", 
                 "validar_checklist", "checklist_toda_ome", "importar_exportar_excel", 
                 "abertura_chamados", "visualizar_dashboard", "base_dados"
@@ -25729,7 +25993,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       }
       if (botoes) botoes.style.display = 'none';
       const permsComandante = [
-        "movimentar_arvore", "gerenciar_locais", "alterar_status", "descarregar_material", 
+        "movimentar_arvore", "gerenciar_locais", "alterar_status", "editar_materiais", "descarregar_material", 
         "acautelamento", "transferir_ome", "recebimento_cint", "movimentacao_estoque", 
         "validar_checklist", "checklist_toda_ome", "importar_exportar_excel", 
         "abertura_chamados", "visualizar_dashboard", "base_dados"
@@ -26903,6 +27167,13 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     if (typeof ehComandanteGlobal === 'function' && ehComandanteGlobal()) return true;
     return (typeof temPermissao === 'function' && temPermissao('alterar_status'));
   }
+
+  function verificarPermissaoEditarMateriais() {
+    if (typeof ehAdminGlobal === 'function' && ehAdminGlobal()) return true;
+    if (typeof ehComandanteGlobal === 'function' && ehComandanteGlobal()) return true;
+    return (typeof temPermissao === 'function' && temPermissao('editar_materiais'));
+  }
+  window.verificarPermissaoEditarMateriais = verificarPermissaoEditarMateriais;
 
   function verificarPermissaoDescarregamento() {
     if (typeof ehAdminGlobal === 'function' && ehAdminGlobal()) return true;

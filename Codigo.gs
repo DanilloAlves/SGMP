@@ -248,6 +248,7 @@ var LISTA_CHAVES_PERMISSOES = [
   "movimentar_arvore",
   "gerenciar_locais",
   "alterar_status",
+  "editar_materiais",
   "descarregar_material",
   "acautelamento",
   "transferir_ome",
@@ -271,6 +272,7 @@ var LISTA_PERMISSOES_COMANDANTE = [
   "movimentar_arvore",
   "gerenciar_locais",
   "alterar_status",
+  "editar_materiais",
   "descarregar_material",
   "acautelamento",
   "transferir_ome",
@@ -635,6 +637,18 @@ function verificarPermissaoBaseDados(usuario) {
   var perms = padronizarPermissoesUsuario_(usuario.permissoes, perfil);
   if (Array.isArray(perms) && perms.indexOf("base_dados") !== -1) return true;
   if (typeof usuario.permissoes === "string" && usuario.permissoes.split(",").map(function(s){return s.trim();}).indexOf("base_dados") !== -1) return true;
+  return false;
+}
+
+function verificarPermissaoEditarMateriais(usuario) {
+  if (!usuario) return false;
+
+  var perfil = padronizarPerfilUsuario_(usuario.perfil);
+  if (perfil === "Administrador" || perfil === "Comandante de Unidade") return true;
+
+  var perms = padronizarPermissoesUsuario_(usuario.permissoes, perfil);
+  if (Array.isArray(perms) && perms.indexOf("editar_materiais") !== -1) return true;
+  if (typeof usuario.permissoes === "string" && usuario.permissoes.split(",").map(function(s){return s.trim().toLowerCase();}).indexOf("editar_materiais") !== -1) return true;
   return false;
 }
 
@@ -1344,7 +1358,7 @@ function pesquisarNoBigQuery(filtros) {
     if (paginaAtual < 1) paginaAtual = 1;
     var offset = (filtros && filtros.itensPorExportacao) ? 0 : ((paginaAtual - 1) * itensPorPagina);
 
-    var sqlData = "SELECT ITEM, OBJETO, COD_EFISCO, STATUS, LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario, BEM_PERMANENTE_PATRIMONIAVEL_SIM_NAO, N_PATRIMONIO, UNIDADE, SUBUNIDADE, SETOR, SE_ACAUTELADO_POSTO_GRAD, SE_ACAUTELADO_NOME_COMPLETO, SE_ACAUTELADO_CPF, SE_ACAUTELADO_N_DOC_SEI, SE_EXTRAVIADO_OU_SCD_N_DOC_SEI, LINK_DE_FOTO_GOOGLE_DRIVE_Somente_Leitura, OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material, SEI_COMPRA_RECEBIMENTO, " + selectSerieSql + baseSqlWhere + " LIMIT " + itensPorPagina + " OFFSET " + offset;
+    var sqlData = "SELECT ITEM, OBJETO, COD_EFISCO, STATUS, LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario, BEM_PERMANENTE_PATRIMONIAVEL_SIM_NAO, N_PATRIMONIO, UNIDADE, SUBUNIDADE, SETOR, SE_ACAUTELADO_POSTO_GRAD, SE_ACAUTELADO_NOME_COMPLETO, SE_ACAUTELADO_CPF, SE_ACAUTELADO_N_DOC_SEI, SE_EXTRAVIADO_OU_SCD_N_DOC_SEI, LINK_DE_FOTO_GOOGLE_DRIVE_Somente_Leitura, OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material, SEI_COMPRA_RECEBIMENTO, " + selectSerieSql + ", TIPO, COR, MARCA, MODELO, FORNECEDOR, `CONTATO FORNECEDOR`" + baseSqlWhere + " LIMIT " + itensPorPagina + " OFFSET " + offset;
 
     var queryResults = executarConsultaBigQuerySegura(sqlData);
     var rows = queryResults.rows || [];
@@ -1366,6 +1380,12 @@ function pesquisarNoBigQuery(filtros) {
         cpfAcautelado: r.f[12].v || "", docSeiAcautelado: r.f[13].v || "", docSeiExtraviado: r.f[14].v || "",
         linkFoto: r.f[15].v || "", observacao: obsVal, seiCompra: r.f[17].v || "",
         nSerie: nSerieVal,
+        tipo: (r.f[19] && r.f[19].v) ? String(r.f[19].v) : "",
+        cor: (r.f[20] && r.f[20].v) ? String(r.f[20].v) : "",
+        marca: (r.f[21] && r.f[21].v) ? String(r.f[21].v) : "",
+        modelo: (r.f[22] && r.f[22].v) ? String(r.f[22].v) : "",
+        fornecedor: (r.f[23] && r.f[23].v) ? String(r.f[23].v) : "",
+        contatoFornecedor: (r.f[24] && r.f[24].v) ? String(r.f[24].v) : "",
         classe1: (mapaCatRow[String(r.f[1].v || '').trim().toUpperCase()] || {}).classe1 || "",
         classe2: (mapaCatRow[String(r.f[1].v || '').trim().toUpperCase()] || {}).classe2 || "",
         classe3: (mapaCatRow[String(r.f[1].v || '').trim().toUpperCase()] || {}).classe3 || ""
@@ -1411,22 +1431,31 @@ function atualizarRegistro(dados, usuarioCliente) {
     var itemId = String(dados.item || "").trim();
     if (!itemId) throw new Error("ID do item não informado para atualização.");
 
-    function limpar(t) { return String(t || "").replace(/'/g, "\\'").trim(); }
+    function limpar(t) { return String(t || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").trim(); }
 
-    var ehAdmin = ((usuario.perfil || "").trim() === "Administrador");
+    var perfilPadraoReg = padronizarPerfilUsuario_(usuario.perfil || "");
+    var ehAdmin = (perfilPadraoReg === "Administrador");
+    var chavesEditadasReg = Object.keys(dados || {}).filter(function(k) {
+      return k !== "item" && k !== "usuario" && dados[k] !== undefined;
+    });
+    var soStatusReg = chavesEditadasReg.length > 0 && chavesEditadasReg.every(function(k) { return k === "statusConservacao"; });
+    if (!soStatusReg && !verificarPermissaoEditarMateriais(usuario)) {
+      throw new Error("Acesso negado: Você não possui permissão para editar dados cadastrais de materiais.");
+    }
 
     var nomeMaterialAtual = "";
+    var omeItem = "";
     var sqlCheck = "SELECT UNIDADE, OBJETO FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` WHERE ITEM = '" + limpar(itemId) + "'";
     var resCheck = executarConsultaBigQuerySegura(sqlCheck);
     if (resCheck.rows && resCheck.rows.length > 0) {
       if (resCheck.rows[0].f && resCheck.rows[0].f[1] && resCheck.rows[0].f[1].v) {
         nomeMaterialAtual = String(resCheck.rows[0].f[1].v).trim();
       }
+      omeItem = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(resCheck.rows[0].f[0].v).toUpperCase() : String(resCheck.rows[0].f[0].v || "").trim().toUpperCase();
       if (!ehAdmin) {
-        var omeItem = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(resCheck.rows[0].f[0].v).toUpperCase() : String(resCheck.rows[0].f[0].v || "").trim().toUpperCase();
         var omeUser = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(usuario.ome).toUpperCase() : String(usuario.ome || "").trim().toUpperCase();
-        if (omeItem !== omeUser) {
-          throw new Error("Acesso negado: Usuários comuns só podem editar itens lotados na sua própria OME (" + (usuario.ome || "SEM OME") + ").");
+        if (!omeUser || omeItem !== omeUser) {
+          throw new Error("Acesso negado: Você só pode editar materiais lotados na sua própria Unidade (" + (usuario.ome || "SEM OME") + ").");
         }
       }
     }
@@ -1440,9 +1469,13 @@ function atualizarRegistro(dados, usuarioCliente) {
       var temPermissaoStatusReg = false;
       if (usuario.permissoes) {
         if (Array.isArray(usuario.permissoes)) {
-          temPermissaoStatusReg = usuario.permissoes.some(function(p) { return String(p).trim().toLowerCase() === "alterar_status"; });
+          temPermissaoStatusReg = usuario.permissoes.some(function(p) {
+            var pLow = String(p).trim().toLowerCase();
+            return pLow === "alterar_status" || pLow === "editar_materiais";
+          });
         } else if (typeof usuario.permissoes === "string") {
-          temPermissaoStatusReg = usuario.permissoes.toLowerCase().indexOf("alterar_status") !== -1;
+          var pStr = usuario.permissoes.toLowerCase();
+          temPermissaoStatusReg = pStr.indexOf("alterar_status") !== -1 || pStr.indexOf("editar_materiais") !== -1;
         }
       }
       if (!ehAdminReg && !ehChefeReg && !temPermissaoStatusReg) {
@@ -1472,6 +1505,12 @@ function atualizarRegistro(dados, usuarioCliente) {
         sets.push("`" + colSerie + "` = '" + limpar(dados.nSerie) + "'");
       }
     }
+    if (dados.tipo !== undefined) sets.push("TIPO = '" + limpar(dados.tipo) + "'");
+    if (dados.cor !== undefined) sets.push("COR = '" + limpar(dados.cor) + "'");
+    if (dados.marca !== undefined) sets.push("MARCA = '" + limpar(dados.marca) + "'");
+    if (dados.modelo !== undefined) sets.push("MODELO = '" + limpar(dados.modelo) + "'");
+    if (dados.fornecedor !== undefined) sets.push("FORNECEDOR = '" + limpar(dados.fornecedor) + "'");
+    if (dados.contatoFornecedor !== undefined) sets.push("`CONTATO FORNECEDOR` = '" + limpar(dados.contatoFornecedor) + "'");
 
     if (sets.length === 0) throw new Error("Nenhum dado informado para atualizar.");
 
@@ -1577,21 +1616,32 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
     if (email) usuario = verificarPermissaoUsuario(email);
   }
 
-  if (!verificarPermissaoBaseDados(usuario)) {
+  var chavesEditLote = Object.keys(novosDados || {}).filter(function(k) {
+    return k !== "usuario" && novosDados[k] !== undefined && novosDados[k] !== "";
+  });
+  var soStatusLote = chavesEditLote.length > 0 && chavesEditLote.every(function(k) { return k === "statusConservacao"; });
+
+  if (soStatusLote) {
     var perfilUserCheck = usuario ? padronizarPerfilUsuario_(usuario.perfil) : "";
+    var ehAdminCheck = (perfilUserCheck === "Administrador");
     var ehChefeCheck = (perfilUserCheck === "Comandante de Unidade" || perfilUserCheck.toLowerCase().indexOf("chefe") !== -1 || perfilUserCheck.toLowerCase().indexOf("comand") !== -1);
     var temPermissaoStatusCheck = false;
     if (usuario && usuario.permissoes) {
       if (Array.isArray(usuario.permissoes)) {
-        temPermissaoStatusCheck = usuario.permissoes.some(function(p) { return String(p).trim().toLowerCase() === "alterar_status"; });
+        temPermissaoStatusCheck = usuario.permissoes.some(function(p) {
+          var pLow = String(p).trim().toLowerCase();
+          return pLow === "alterar_status" || pLow === "editar_materiais";
+        });
       } else if (typeof usuario.permissoes === "string") {
-        temPermissaoStatusCheck = usuario.permissoes.toLowerCase().indexOf("alterar_status") !== -1;
+        var pStrC = usuario.permissoes.toLowerCase();
+        temPermissaoStatusCheck = pStrC.indexOf("alterar_status") !== -1 || pStrC.indexOf("editar_materiais") !== -1;
       }
     }
-    var soStatus = Object.keys(novosDados || {}).filter(function(k){ return k !== "usuario"; }).every(function(k){ return k === "statusConservacao"; });
-    if (!soStatus || (!ehChefeCheck && !temPermissaoStatusCheck)) {
-      throw new Error("Acesso negado: Você não possui autorização para editar a Base de Dados.");
+    if (!ehAdminCheck && !ehChefeCheck && !temPermissaoStatusCheck) {
+      throw new Error("Acesso negado: Você não possui autorização para alterar o status dos materiais.");
     }
+  } else if (!verificarPermissaoEditarMateriais(usuario)) {
+    throw new Error("Acesso negado: Você não possui autorização para editar dados cadastrais de materiais.");
   }
 
   var perfilUser = usuario ? padronizarPerfilUsuario_(usuario.perfil) : "";
@@ -1600,13 +1650,14 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
   if (!ehAdmin) {
     delete novosDados.unidade; // Não permite alterar OME de lotação
     var omeUser = (usuario && usuario.ome) ? (typeof obterOmePadronizada === 'function' ? obterOmePadronizada(usuario.ome) : usuario.ome).toUpperCase() : "";
-    if (omeUser) {
-      function limparCheck(t) { return String(t || '').replace(/'/g, "\\'"); }
-      var idsSqlCheck = itensIds.map(function(id) { return "'" + limparCheck(id) + "'"; }).join(",");
-      var resOmeCheck = executarConsultaBigQuerySegura("SELECT COUNT(*) as qtd FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` WHERE ITEM IN (" + idsSqlCheck + ") AND UPPER(TRIM(UNIDADE)) != '" + omeUser.replace(/'/g, "\\'") + "'");
-      if (resOmeCheck.rows && resOmeCheck.rows.length > 0 && parseInt(resOmeCheck.rows[0].f[0].v, 10) > 0) {
-        throw new Error("Acesso negado: Você só possui permissão para editar materiais pertencentes à sua própria OME (" + (usuario.ome || "SEM OME") + ").");
-      }
+    if (!omeUser) {
+      throw new Error("Acesso negado: Seu usuário não possui Unidade (OME) vinculada para editar materiais.");
+    }
+    function limparCheck(t) { return String(t || '').replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
+    var idsSqlCheck = itensIds.map(function(id) { return "'" + limparCheck(id) + "'"; }).join(",");
+    var resOmeCheck = executarConsultaBigQuerySegura("SELECT COUNT(*) as qtd FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` WHERE ITEM IN (" + idsSqlCheck + ") AND UPPER(TRIM(UNIDADE)) != '" + omeUser.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'");
+    if (resOmeCheck.rows && resOmeCheck.rows.length > 0 && parseInt(resOmeCheck.rows[0].f[0].v, 10) > 0) {
+      throw new Error("Acesso negado: Você só possui permissão para editar materiais pertencentes à sua própria Unidade (" + (usuario.ome || "SEM OME") + ").");
     }
   }
 
@@ -1616,7 +1667,7 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
 
   
 
-  function limpar(texto) { return String(texto || '').replace(/'/g, "\\'").trim(); }
+  function limpar(texto) { return String(texto || '').replace(/\\/g, "\\\\").replace(/'/g, "\\'").trim(); }
 
   var sets = [];
 
@@ -1696,9 +1747,13 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
     var temPermissaoStatusLote = false;
     if (usuario && usuario.permissoes) {
       if (Array.isArray(usuario.permissoes)) {
-        temPermissaoStatusLote = usuario.permissoes.some(function(p) { return String(p).trim().toLowerCase() === "alterar_status"; });
+        temPermissaoStatusLote = usuario.permissoes.some(function(p) {
+          var pLow = String(p).trim().toLowerCase();
+          return pLow === "alterar_status" || pLow === "editar_materiais";
+        });
       } else if (typeof usuario.permissoes === "string") {
-        temPermissaoStatusLote = usuario.permissoes.toLowerCase().indexOf("alterar_status") !== -1;
+        var pStrL = usuario.permissoes.toLowerCase();
+        temPermissaoStatusLote = pStrL.indexOf("alterar_status") !== -1 || pStrL.indexOf("editar_materiais") !== -1;
       }
     }
     if (!ehAdmin && !ehChefeLote && !temPermissaoStatusLote) {
@@ -1720,12 +1775,29 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
   if (novosDados.linkFoto) sets.push("LINK_DE_FOTO_GOOGLE_DRIVE_Somente_Leitura = '" + limpar(novosDados.linkFoto) + "'");
 
   if (novosDados.observacao) sets.push("OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material = '" + limpar(novosDados.observacao) + "'");
+
+  function aplicarCampoTextoLote_(valor, colunaSql) {
+    if (valor !== undefined && valor !== "") {
+      if (valor === "__LIMPAR__" || valor === "LIMPAR") {
+        sets.push(colunaSql + " = NULL");
+      } else {
+        sets.push(colunaSql + " = '" + limpar(valor) + "'");
+      }
+    }
+  }
+
   if (novosDados.nSerie !== undefined && novosDados.nSerie !== "") {
     var colSerie = obterColunaSerieInventario_();
     if (colSerie) {
-      sets.push("`" + colSerie + "` = '" + limpar(novosDados.nSerie) + "'");
+      aplicarCampoTextoLote_(novosDados.nSerie, "`" + colSerie + "`");
     }
   }
+  aplicarCampoTextoLote_(novosDados.tipo, "TIPO");
+  aplicarCampoTextoLote_(novosDados.cor, "COR");
+  aplicarCampoTextoLote_(novosDados.marca, "MARCA");
+  aplicarCampoTextoLote_(novosDados.modelo, "MODELO");
+  aplicarCampoTextoLote_(novosDados.fornecedor, "FORNECEDOR");
+  aplicarCampoTextoLote_(novosDados.contatoFornecedor, "`CONTATO FORNECEDOR`");
 
   if (sets.length === 0) throw new Error("Nenhum campo de alteração foi informado.");
 
@@ -1743,7 +1815,7 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
   try {
     var emailUserLote = "";
     try { emailUserLote = Session.getActiveUser().getEmail(); } catch(eU) {}
-    var userLogadoLote = emailUserLote ? verificarPermissaoUsuario(emailUserLote) : null;
+    var userLogadoLote = usuario || (emailUserLote ? verificarPermissaoUsuario(emailUserLote) : null);
     var respNomeLote = (userLogadoLote && userLogadoLote.nome) || "Administrador";
     var respCpfLote = (userLogadoLote && userLogadoLote.cpf) || "-";
     var localFormatadoEdit = [novosDados.subunidade, novosDados.setor, novosDados.localArmazenamento].filter(Boolean).join(" > ");
@@ -1788,8 +1860,9 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
   var descMatTxtLote = descMatsLote.length > 0 ? " (" + descMatsLote.join(", ") + ")" : "";
   var itensTxtLote = itensIds.length <= 10 ? itensIds.join(", ") : (itensIds.slice(0, 10).join(", ") + " e mais " + (itensIds.length - 10) + " itens");
   registrarLogAuditoria("EDICAO_EM_MASSA", "Atualizou " + itensIds.length + " item(ns) em lote" + descMatTxtLote + ". Código(s) ITEM: [" + itensTxtLote + "]", userLogadoLote);
-  if (typeof invalidarCacheArmazenamentoOme_ === 'function' && usuario && usuario.ome) {
-    invalidarCacheArmazenamentoOme_(usuario.ome);
+  if (typeof invalidarCacheArmazenamentoOme_ === 'function') {
+    if (usuario && usuario.ome) invalidarCacheArmazenamentoOme_(usuario.ome);
+    if (novosDados && novosDados.unidade) invalidarCacheArmazenamentoOme_(novosDados.unidade);
   }
 
   return "Atualização aplicada com sucesso em " + itensIds.length + " item(ns)!";
@@ -4508,7 +4581,9 @@ function getDetalhesItensPorIds(idsArray) {
     var selectSerieSql = colSerie ? ("COALESCE(`" + colSerie + "`, '-')") : "CAST('-' AS STRING)";
 
     var sql = "SELECT ITEM, OBJETO, STATUS, COALESCE(N_PATRIMONIO, '-'), COALESCE(SEI_COMPRA_RECEBIMENTO, '-'), " + selectSerieSql + ", " +
-              "COALESCE(SE_EXTRAVIADO_OU_SCD_N_DOC_SEI, '-'), OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material " +
+              "COALESCE(SE_EXTRAVIADO_OU_SCD_N_DOC_SEI, '-'), OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material, " +
+              "UNIDADE, SUBUNIDADE, SETOR, LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario, COD_EFISCO, BEM_PERMANENTE_PATRIMONIAVEL_SIM_NAO, " +
+              "TIPO, COR, MARCA, MODELO, FORNECEDOR, `CONTATO FORNECEDOR` " +
               "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
               "WHERE ITEM IN (" + idsSql + ") ORDER BY ITEM ASC";
 
@@ -4530,16 +4605,33 @@ function getDetalhesItensPorIds(idsArray) {
         if (mSei && mSei[1]) seiDesc = mSei[1].trim();
       }
 
+      var patVal = String(r.f[3].v || "-");
+      var seiVal = String(r.f[4].v || "-");
+
       itens.push({
         item: String(r.f[0].v || ""),
         objeto: String(r.f[1].v || ""),
         status: st,
-        patrimonio: String(r.f[3].v || "-"),
-        sei: String(r.f[4].v || "-"),
+        patrimonio: patVal,
+        nPatrimonio: (patVal && patVal !== "-") ? patVal : "",
+        sei: seiVal,
+        seiCompra: (seiVal && seiVal !== "-") ? seiVal : "",
         nSerie: (r.f[5] && r.f[5].v && r.f[5].v !== "-") ? String(r.f[5].v) : "",
         processoSeiDescarregamento: seiDesc,
         dataDescarregamento: dataDesc,
-        observacao: obs
+        observacao: obs,
+        unidade: (r.f[8] && r.f[8].v) ? String(r.f[8].v) : "",
+        subunidade: (r.f[9] && r.f[9].v) ? String(r.f[9].v) : "",
+        setor: (r.f[10] && r.f[10].v) ? String(r.f[10].v) : "",
+        local: (r.f[11] && r.f[11].v) ? String(r.f[11].v) : "",
+        codEfisco: (r.f[12] && r.f[12].v) ? String(r.f[12].v) : "",
+        bemPermanente: (r.f[13] && r.f[13].v) ? String(r.f[13].v) : "SIM",
+        tipo: (r.f[14] && r.f[14].v) ? String(r.f[14].v) : "",
+        cor: (r.f[15] && r.f[15].v) ? String(r.f[15].v) : "",
+        marca: (r.f[16] && r.f[16].v) ? String(r.f[16].v) : "",
+        modelo: (r.f[17] && r.f[17].v) ? String(r.f[17].v) : "",
+        fornecedor: (r.f[18] && r.f[18].v) ? String(r.f[18].v) : "",
+        contatoFornecedor: (r.f[19] && r.f[19].v) ? String(r.f[19].v) : ""
       });
     });
 
