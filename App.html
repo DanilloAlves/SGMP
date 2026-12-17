@@ -20878,20 +20878,23 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     const selSub = document.getElementById('filtroSubunidadeCautela');
     if (!selMat || !selSub) return;
 
+    const escOpt = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     let materiaisUnicos = [...new Set(itens.map(i => i.objeto))].sort();
     let subunidadesUnicas = [...new Set(itens.map(i => String(i.subunidade || 'SEDE').trim()))].sort();
 
-    selMat.innerHTML = '<option value="">Todos os Materiais</option>' + materiaisUnicos.map(m => `<option value="${m}">${m}</option>`).join('');
-    selSub.innerHTML = '<option value="">Todas as Subunidades</option>' + subunidadesUnicas.map(s => `<option value="${s}">${s}</option>`).join('');
+    selMat.innerHTML = '<option value="">Todos os Materiais</option>' + materiaisUnicos.map(m => `<option value="${escOpt(m)}">${escOpt(m)}</option>`).join('');
+    selSub.innerHTML = '<option value="">Todas as Subunidades</option>' + subunidadesUnicas.map(s => `<option value="${escOpt(s)}">${escOpt(s)}</option>`).join('');
   }
 
   function filtrarTabelaCautela() {
-    const filtroOme = document.getElementById('filtroOmeCautela') ? document.getElementById('filtroOmeCautela').value.toUpperCase() : "";
+    const filtroOmeRaw = document.getElementById('filtroOmeCautela') ? document.getElementById('filtroOmeCautela').value : "";
+    const filtroOme = (typeof obterNomeOficialOme === 'function' && filtroOmeRaw ? obterNomeOficialOme(filtroOmeRaw) : filtroOmeRaw).trim().toUpperCase();
     const filtroSub = document.getElementById('filtroSubunidadeCautela').value.toUpperCase();
     const filtroMat = document.getElementById('filtroMaterialCautela').value.toUpperCase();
 
     const filtrados = cacheItensCautelaGlobal.filter(i => {
-      const matchOme = !filtroOme || String(i.unidade || "").toUpperCase() === filtroOme;
+      const omeItem = (typeof obterNomeOficialOme === 'function' && i.unidade ? obterNomeOficialOme(i.unidade) : String(i.unidade || "")).trim().toUpperCase();
+      const matchOme = !filtroOme || omeItem === filtroOme || String(i.unidade || "").trim().toUpperCase() === filtroOmeRaw.trim().toUpperCase();
       const subItem = String(i.subunidade || "SEDE").toUpperCase().trim();
       const matchSub = !filtroSub || subItem === filtroSub || subItem.includes(filtroSub);
       const matchMat = !filtroMat || String(i.objeto || "").toUpperCase() === filtroMat;
@@ -20936,22 +20939,29 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
 
   // Gestão de agrupamento de materiais e locais para Cautela
   window.cacheMateriaisAgrupadosCautela = [];
-  window.mapaQuantidadesSelecionadasCautela = {}; // chave: "material|||chaveLocal" -> qtd
+  window.mapaQuantidadesSelecionadasCautela = {}; // chave: "chaveGrupo|||chaveLocal" -> qtd
 
   function agruparItensParaCautela(itens) {
     const mapa = {};
     (itens || []).forEach(i => {
       const objNome = String(i.objeto || 'MATERIAL SEM NOME').trim();
-      if (!mapa[objNome]) {
-        mapa[objNome] = {
+      const unidadeRaw = String(i.unidade || 'CBMPE').trim();
+      const unidadeNome = (typeof obterNomeOficialOme === 'function' && unidadeRaw)
+        ? obterNomeOficialOme(unidadeRaw)
+        : unidadeRaw;
+      const chaveGrupo = objNome + '|||' + unidadeNome.toUpperCase();
+
+      if (!mapa[chaveGrupo]) {
+        mapa[chaveGrupo] = {
+          chaveGrupo: chaveGrupo,
           objeto: objNome,
-          unidade: i.unidade,
+          unidade: unidadeNome || 'CBMPE',
           totalEcd: 0,
           locaisMap: {},
           locais: []
         };
       }
-      const mat = mapa[objNome];
+      const mat = mapa[chaveGrupo];
       mat.totalEcd++;
 
       const sub = String(i.subunidade || 'SEDE').trim();
@@ -20983,13 +20993,19 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       locObj.itens.push(i);
     });
 
-    const lista = Object.values(mapa).sort((a, b) => a.objeto.localeCompare(b.objeto));
+    const lista = Object.values(mapa).sort((a, b) => {
+      const cmpObj = a.objeto.localeCompare(b.objeto, 'pt-BR', { sensitivity: 'base' });
+      if (cmpObj !== 0) return cmpObj;
+      return String(a.unidade || '').localeCompare(String(b.unidade || ''), 'pt-BR', { numeric: true, sensitivity: 'base' });
+    });
+
     lista.forEach(m => {
+      m.locais.sort((a, b) => a.nomeLocal.localeCompare(b.nomeLocal, 'pt-BR', { numeric: true, sensitivity: 'base' }));
       m.locais.forEach(l => {
         // Ordena itens por ITEM crescente (menor ID primeiro)
         l.itens.sort((a, b) => a.item.localeCompare(b.item, undefined, { numeric: true, sensitivity: 'base' }));
         // Restaura quantidade selecionada anterior se houver
-        const chaveQtd = m.objeto + '|||' + l.chaveLocal;
+        const chaveQtd = m.chaveGrupo + '|||' + l.chaveLocal;
         if (window.mapaQuantidadesSelecionadasCautela[chaveQtd]) {
           l.qtdRetirar = Math.min(window.mapaQuantidadesSelecionadasCautela[chaveQtd], l.qtdDisponivel);
         }
@@ -21009,6 +21025,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       return;
     }
 
+    const escHtmlCaut = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const materiaisAgrupados = agruparItensParaCautela(itens);
     window.cacheMateriaisAgrupadosCautela = materiaisAgrupados;
 
@@ -21016,6 +21033,9 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     materiaisAgrupados.forEach(m => {
       let subtotalMat = 0;
       let locaisHtml = '';
+      const grupoEsc = escHtmlCaut(m.chaveGrupo);
+      const objEsc = escHtmlCaut(m.objeto);
+      const unidEsc = escHtmlCaut(m.unidade || 'CBMPE');
 
       m.locais.forEach(loc => {
         const qVal = loc.qtdRetirar || 0;
@@ -21025,7 +21045,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           <div class="d-flex align-items-center justify-content-between p-2 rounded border bg-light">
             <div class="me-2 text-start">
               <div class="fw-bold text-dark" style="font-size: 0.82rem;">
-                <i class="fa-solid fa-location-dot text-danger me-1"></i> ${loc.nomeLocal}
+                <i class="fa-solid fa-location-dot text-danger me-1"></i> ${escHtmlCaut(loc.nomeLocal)}
               </div>
             </div>
             <div class="d-flex align-items-center gap-2 text-nowrap">
@@ -21037,9 +21057,10 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
                        min="0" 
                        max="${loc.qtdDisponivel}" 
                        value="${qVal}" 
-                       data-material="${m.objeto.replace(/"/g, '&quot;')}" 
-                       data-local="${loc.chaveLocal.replace(/"/g, '&quot;')}" 
-                       data-local-nome="${loc.nomeLocal.replace(/"/g, '&quot;')}"
+                       data-grupo="${grupoEsc}" 
+                       data-material="${objEsc}" 
+                       data-local="${escHtmlCaut(loc.chaveLocal)}" 
+                       data-local-nome="${escHtmlCaut(loc.nomeLocal)}"
                        data-max="${loc.qtdDisponivel}"
                        oninput="aoAlterarQtdRetiradaLocal(this)"
                        placeholder="0">
@@ -21055,11 +21076,11 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       html += `
         <tr>
           <td>
-            <div class="fw-bold text-dark fs-6">${m.objeto}</div>
-            <div class="text-muted" style="font-size: 0.73rem;"><i class="fa-solid fa-building me-1"></i>${m.unidade || 'CBMPE'}</div>
+            <div class="fw-bold text-dark fs-6">${objEsc}</div>
+            <div class="text-muted fw-semibold" style="font-size: 0.76rem;"><i class="fa-solid fa-building text-primary me-1"></i>${unidEsc}</div>
           </td>
           <td class="text-center">
-            <span class="badge ${(m.totalEcd - subtotalMat) <= 0 ? 'bg-secondary-subtle text-muted border border-secondary-subtle' : 'bg-success-subtle text-success border border-success-subtle'} fs-6 px-3 py-1 font-monospace fw-bold badge-total-disp-ecd" data-material="${m.objeto.replace(/"/g, '&quot;')}" data-total-inicial="${m.totalEcd}" title="Prévia do que ficará livre no estoque desta OME">
+            <span class="badge ${(m.totalEcd - subtotalMat) <= 0 ? 'bg-secondary-subtle text-muted border border-secondary-subtle' : 'bg-success-subtle text-success border border-success-subtle'} fs-6 px-3 py-1 font-monospace fw-bold badge-total-disp-ecd" data-grupo="${grupoEsc}" data-material="${objEsc}" data-total-inicial="${m.totalEcd}" title="Prévia do que ficará livre no estoque desta OME">
               ${Math.max(0, m.totalEcd - subtotalMat)}
             </span>
           </td>
@@ -21069,7 +21090,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
             </div>
           </td>
           <td class="text-center">
-            <span class="badge bg-primary fs-6 px-3 py-1 font-monospace fw-bold span-subtotal-material" data-material="${m.objeto.replace(/"/g, '&quot;')}">
+            <span class="badge bg-primary fs-6 px-3 py-1 font-monospace fw-bold span-subtotal-material" data-grupo="${grupoEsc}" data-material="${objEsc}">
               ${subtotalMat}
             </span>
             <div class="text-muted small mt-1" style="font-size: 0.72rem;">item(ns)</div>
@@ -21102,9 +21123,9 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       input.value = max;
     }
 
-    const matNome = input.getAttribute('data-material');
+    const grupoChave = input.getAttribute('data-grupo') || input.getAttribute('data-material');
     const chaveLocal = input.getAttribute('data-local');
-    const chaveQtd = matNome + '|||' + chaveLocal;
+    const chaveQtd = grupoChave + '|||' + chaveLocal;
     window.mapaQuantidadesSelecionadasCautela[chaveQtd] = val;
 
     // Atualiza imediatamente a prévia do Disponível deste local (à direita do input Retirar)
@@ -21122,9 +21143,9 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       }
     }
 
-    // Atualiza objeto em memória
+    // Atualiza objeto em memória (isolado por Material + OME)
     (window.cacheMateriaisAgrupadosCautela || []).forEach(m => {
-      if (m.objeto === matNome) {
+      if (m.chaveGrupo === grupoChave) {
         let subtotal = 0;
         m.locais.forEach(l => {
           if (l.chaveLocal === chaveLocal) {
@@ -21133,15 +21154,15 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           subtotal += (l.qtdRetirar || 0);
         });
 
-        // Atualiza badge de subtotal do material (Qtd Selecionada)
+        // Atualiza badge de subtotal do material+OME (Qtd Selecionada)
         const spans = document.querySelectorAll('.span-subtotal-material');
         spans.forEach(sp => {
-          if (sp.getAttribute('data-material') === matNome) {
+          if (sp.getAttribute('data-grupo') === grupoChave) {
             sp.innerText = subtotal;
           }
         });
 
-        // Atualiza badge da Qtd Total Disp. (ECD) da linha (prévia do que ficará livre no estoque)
+        // Atualiza badge da Qtd Total Disp. (ECD) da linha (prévia do que ficará livre no estoque desta OME)
         const tr = input.closest('tr');
         if (tr) {
           const badgeTotalDisp = tr.querySelector('.badge-total-disp-ecd');
@@ -27993,7 +28014,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         }
       });
       if (qtdMat > 0) {
-        resumoMateriaisArray.push(`${qtdMat}x ${mat.objeto}`);
+        resumoMateriaisArray.push(`${qtdMat}x ${mat.objeto}${mat.unidade ? ' (' + mat.unidade + ')' : ''}`);
       }
     });
 
