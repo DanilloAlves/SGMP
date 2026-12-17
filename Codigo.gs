@@ -17624,6 +17624,139 @@ function enviarChecklistInconsistencias(dados) {
   return { sucesso: true, mensagem: msgRetorno };
 }
 
+// 2B. Envio de Checklist Físico digitalizado (Upload no Google Drive + Data Manual em tb_CheckList)
+function enviarChecklistFisico(dados) {
+  try {
+    if (!dados) throw new Error("Nenhum dado foi recebido pelo servidor.");
+
+    var cpfMilitar = String(dados.cpfMilitar || "").trim();
+    var dataManual = String(dados.dataManual || "").trim(); // formato esperado: YYYY-MM-DD
+    var arquivoBase64 = String(dados.arquivoBase64 || "").trim();
+    var arquivoNome = String(dados.arquivoNome || "").trim();
+    var arquivoMime = String(dados.arquivoMime || "application/octet-stream").trim();
+    var observacao = String(dados.observacao || "").trim();
+
+    if (!cpfMilitar) {
+      throw new Error("Informe o seu CPF para assinar e registrar o checklist físico.");
+    }
+    if (!dataManual || !/^\d{4}-\d{2}-\d{2}$/.test(dataManual)) {
+      throw new Error("Informe manualmente uma data válida para o checklist físico.");
+    }
+    if (!arquivoBase64 || !arquivoNome) {
+      throw new Error("Selecione um arquivo digitalizado do checklist físico para enviar.");
+    }
+
+    var omeMilitar = "DLOG";
+    var subunidadeMilitar = "GERAL";
+    var cpfDig = cpfMilitar.replace(/\D/g, "");
+    try {
+      var ssUser = abrirPlanilhaSegura_(ID_PLANILHA_USUARIOS);
+      var sheetLogins = ssUser.getSheetByName(ABA_USUARIOS);
+      if (sheetLogins && sheetLogins.getLastRow() > 1) {
+        var dadosUsers = sheetLogins.getRange(2, 1, sheetLogins.getLastRow() - 1, 6).getValues();
+        for (var u = 0; u < dadosUsers.length; u++) {
+          var rowCpf = String(dadosUsers[u][1] || "").replace(/\D/g, "");
+          if (rowCpf && rowCpf === cpfDig) {
+            var omeLida = String(dadosUsers[u][3] || "").trim();
+            var subLida = String(dadosUsers[u][5] || "").trim();
+            if (omeLida) omeMilitar = obterOmePadronizada(omeLida);
+            if (subLida) subunidadeMilitar = subLida;
+            break;
+          }
+        }
+      }
+    } catch (eU) {
+      console.warn("Aviso ao buscar dados do militar em enviarChecklistFisico: " + eU.message);
+    }
+
+    var omeFinal = (dados.omeContexto && String(dados.omeContexto).trim() && String(dados.omeContexto).trim().toUpperCase() !== "TODAS")
+      ? obterOmePadronizada(String(dados.omeContexto).trim())
+      : omeMilitar;
+    var subFinal = (dados.subunidadeContexto && String(dados.subunidadeContexto).trim() && String(dados.subunidadeContexto).trim().toUpperCase() !== "TODAS")
+      ? String(dados.subunidadeContexto).trim()
+      : subunidadeMilitar;
+    var setorCtx = String(dados.setorContexto || "").trim();
+    var localCtx = String(dados.localContexto || "").trim();
+
+    // Monta timestamp com a data manual informada + hora atual de Recife (-03:00)
+    var agora = new Date();
+    var horaAtualRecife = Utilities.formatDate(agora, "America/Recife", "HH:mm:ss");
+    var dataIsoManual = dataManual + "T" + horaAtualRecife + "-03:00";
+    var partesDt = dataManual.split("-");
+    var dataBrManual = partesDt[2] + "/" + partesDt[1] + "/" + partesDt[0];
+
+    // Upload do arquivo no Google Drive
+    var ID_PASTA_DRIVE = "19XnaC8v_hVRQRwasGToMtNpyvsrCl5SW";
+    var nomeSeguro = arquivoNome.replace(/[^\w.\-\s()]/g, "_");
+    var nomeDriveFinal = "Checklist_Fisico_" + String(omeFinal || "CBMPE").replace(/[^\w\-]/g, "_") + "_" + dataManual + "_" + nomeSeguro;
+    var bytes = Utilities.base64Decode(arquivoBase64);
+    var blob = Utilities.newBlob(bytes, arquivoMime, nomeDriveFinal);
+    var arquivoDrive = null;
+
+    if (ID_PASTA_DRIVE) {
+      try {
+        var pasta = DriveApp.getFolderById(ID_PASTA_DRIVE);
+        if (pasta) arquivoDrive = pasta.createFile(blob);
+      } catch (errPasta) {
+        console.warn("Aviso ao acessar pasta Drive em enviarChecklistFisico: " + errPasta.message);
+      }
+    }
+    if (!arquivoDrive) {
+      arquivoDrive = DriveApp.createFile(blob);
+    }
+
+    try {
+      arquivoDrive.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (errShare) {
+      try {
+        arquivoDrive.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW);
+      } catch (errShareDom) {
+        console.warn("Aviso ao aplicar permissão no arquivo de checklist físico: " + errShareDom.message);
+      }
+    }
+
+    var fileId = arquivoDrive.getId();
+    var urlArquivo = "https://drive.google.com/file/d/" + fileId + "/view";
+
+    var partesLocal = [subFinal];
+    if (setorCtx && setorCtx.toUpperCase() !== "TODOS") partesLocal.push(setorCtx);
+    if (localCtx && localCtx.toUpperCase() !== "TODOS") partesLocal.push(localCtx);
+    var localizacaoTexto = "CHECKLIST FÍSICO - " + (partesLocal.filter(Boolean).join(" > ") || omeFinal);
+
+    var detalhesTexto = "Arquivo: " + arquivoNome +
+      " | Data informada: " + dataBrManual +
+      (observacao ? " | Obs: " + observacao : "") +
+      " | ARQUIVO: " + urlArquivo;
+
+    var idTicket = "CHK-FIS-" + new Date().getTime();
+
+    var sqlInsert = "INSERT INTO `" + PROJECT_ID + "." + DATASET_ID + ".tb_CheckList` " +
+      "(ID_TICKET_OU_LOG, DATA_HORA, CPF_INSPETOR, OME, SUBUNIDADE, ITEM_ID, MATERIAL, LOCALIZACAO, AVARIA_RELATADA, STATUS_TICKET) " +
+      "VALUES ('" + limparSQL(idTicket) + "', CAST('" + limparSQL(dataIsoManual) + "' AS TIMESTAMP), '" + limparSQL(cpfMilitar) + "', '" +
+      limparSQL(omeFinal) + "', '" + limparSQL(subFinal) + "', '', 'CHECKLIST FÍSICO ANEXADO', '" +
+      limparSQL(localizacaoTexto) + "', '" + limparSQL(detalhesTexto) + "', 'CHECKLIST_FISICO')";
+
+    executarConsultaBigQuerySegura(sqlInsert, true);
+
+    try {
+      registrarLogAuditoria(
+        "CHECKLIST_FISICO_UPLOAD",
+        "Militar CPF " + cpfMilitar + " anexou checklist físico (" + arquivoNome + ") referente à data " + dataBrManual + " para OME " + omeFinal + " / Subunidade " + subFinal + (observacao ? " - Obs: " + observacao : "")
+      );
+    } catch (eLog) {}
+
+    return {
+      sucesso: true,
+      protocolo: idTicket,
+      urlArquivo: urlArquivo,
+      mensagem: "Checklist físico anexado e registrado com sucesso para a data " + dataBrManual + "!"
+    };
+  } catch (err) {
+    console.error("Erro em enviarChecklistFisico: " + err.message);
+    throw new Error("Erro ao registrar checklist físico: " + err.message);
+  }
+}
+
 // 3. Validação pelo Chefe do Setor: Assina, insere o template SEI e altera o status do material para SCD
 function validarTicketChecklistChefe(dados) {
   try {
@@ -18082,9 +18215,11 @@ function consultarBaseChecklistBigQuery(filtros) {
 
     var classFiltro = String(filtros.classificacao || "").trim().toUpperCase();
     if (classFiltro === "INSPECAO") {
-      condicoes.push("(UPPER(STATUS_TICKET) IN ('CONFORME_DIARIO', 'REGISTRO_VISTORIA') OR ITEM_ID IS NULL OR TRIM(ITEM_ID) = '')");
+      condicoes.push("(UPPER(STATUS_TICKET) IN ('CONFORME_DIARIO', 'REGISTRO_VISTORIA', 'CHECKLIST_FISICO') OR ITEM_ID IS NULL OR TRIM(ITEM_ID) = '')");
+    } else if (classFiltro === "FISICO") {
+      condicoes.push("UPPER(STATUS_TICKET) = 'CHECKLIST_FISICO'");
     } else if (classFiltro === "AVARIA") {
-      condicoes.push("(UPPER(STATUS_TICKET) NOT IN ('CONFORME_DIARIO', 'REGISTRO_VISTORIA') AND ITEM_ID IS NOT NULL AND TRIM(ITEM_ID) != '')");
+      condicoes.push("(UPPER(STATUS_TICKET) NOT IN ('CONFORME_DIARIO', 'REGISTRO_VISTORIA', 'CHECKLIST_FISICO') AND ITEM_ID IS NOT NULL AND TRIM(ITEM_ID) != '')");
     }
 
     var whereSql = condicoes.length > 0 ? "WHERE " + condicoes.join(" AND ") : "";
@@ -18130,13 +18265,23 @@ function consultarBaseChecklistBigQuery(filtros) {
 
       var stUpper = status.toUpperCase().trim();
       var locUpper = localizacao.toUpperCase().trim();
-      var ehInspecao = (stUpper === 'CONFORME_DIARIO' || 
+      var ehChecklistFisico = (stUpper === 'CHECKLIST_FISICO');
+      var ehInspecao = (ehChecklistFisico ||
+                        stUpper === 'CONFORME_DIARIO' || 
                         stUpper === 'REGISTRO_VISTORIA' || 
                         locUpper.indexOf('VISTORIA CONCLUÍDA') === 0 || 
                         locUpper.indexOf('INSPEÇÃO GERAL') === 0 || 
                         (!itemId && stUpper.indexOf('CHEFE') === -1 && stUpper.indexOf('SCD') === -1));
 
-      var classificacao = ehInspecao ? "Inspeção" : "Registro de Avarias";
+      var linkArquivo = "";
+      var avariaLimpa = avaria;
+      var matchArq = avaria.match(/\|\s*ARQUIVO:\s*(https?:\/\/\S+)/i);
+      if (matchArq && matchArq[1]) {
+        linkArquivo = matchArq[1].trim();
+        avariaLimpa = avaria.replace(/\|\s*ARQUIVO:\s*https?:\/\/\S+/i, "").trim();
+      }
+
+      var classificacao = ehChecklistFisico ? "Checklist Físico" : (ehInspecao ? "Inspeção" : "Registro de Avarias");
 
       return {
         id: f[0] ? String(f[0].v || "") : "",
@@ -18148,7 +18293,8 @@ function consultarBaseChecklistBigQuery(filtros) {
         itemId: itemId,
         material: material,
         localizacao: localizacao,
-        avaria: avaria,
+        avaria: avariaLimpa,
+        linkArquivo: linkArquivo,
         status: status,
         classificacao: classificacao
       };
