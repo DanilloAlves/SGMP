@@ -1262,7 +1262,7 @@ function pesquisarNoBigQuery(filtros) {
         throw new Error("Acesso negado: Perfil de Comandante/Usuário sem OME vinculada.");
       }
     }
-    function limpaSQL(t) { return String(t || '').trim().replace(/'/g, "\\'"); }
+    function limpaSQL(t) { return String(t || '').trim().replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
 
     if (filtros) {
       if (filtros.itemCodigo && filtros.itemCodigo.trim() !== "") baseSqlWhere += " AND ITEM LIKE '%" + limpaSQL(filtros.itemCodigo) + "%'";
@@ -11517,7 +11517,7 @@ function getTicketsLiberacaoDplFiltrados(filtroSei, filtroMaterial) {
       if (cached) { try { return JSON.parse(cached); } catch(e){} }
     }
 
-    function limpaSQL(t) { return String(t || '').trim().replace(/'/g, "\\'"); }
+    function limpaSQL(t) { return String(t || '').trim().replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
 
     var sqlCint = "SELECT SEI_COMPRA_RECEBIMENTO, OBJETO, COUNT(*) as qtd " +
                   "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
@@ -12238,7 +12238,7 @@ function avaliarTicketMaterialProvisorio(dadosAvaliacao) {
 
     // 3. Atualiza no BigQuery: padroniza substituindo o nome provisório pelo definitivo nos registros
 
-    function limpaSQL(t) { return String(t || '').trim().replace(/'/g, "\\'"); }
+    function limpaSQL(t) { return String(t || '').trim().replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
 
     
 
@@ -12302,17 +12302,28 @@ function getContagemETicketsPendentes() {
 
     for (var i = 1; i < dados.length; i++) {
 
-      if (dados[i][4] === "PENDENTE") {
+      if (String(dados[i][4] || "").trim().toUpperCase() === "PENDENTE") {
+
+        var dataBrutaCnt = dados[i][1];
+        var dataTextoCnt = Object.prototype.toString.call(dataBrutaCnt) === '[object Date]'
+          ? Utilities.formatDate(dataBrutaCnt, "America/Recife", "yyyy-MM-dd'T'HH:mm:ss")
+          : String(dataBrutaCnt || "");
 
         tickets.push({
 
-          idTicket: dados[i][0],
+          idTicket: String(dados[i][0] || ""),
 
-          data: dados[i][1],
+          data: dataTextoCnt,
 
-          nomeProvisorio: dados[i][2],
+          nomeProvisorio: String(dados[i][2] || ""),
 
-          solicitante: dados[i][3]
+          solicitante: String(dados[i][3] || ""),
+
+          classe1: String(dados[i][5] || ""),
+
+          classe2: String(dados[i][6] || ""),
+
+          classe3: String(dados[i][7] || "")
 
         });
 

@@ -18341,11 +18341,13 @@ function renderizarTimelineEmElemento(dados, ids) {
       <option value="USO NO SERVIÇO">USO NO SERVIÇO</option>
     `;
 
-    let optionsCatalogo = `<option value="${nomeProvisorioAtual}">${nomeProvisorioAtual}</option>`;
+    const nomeProvEsc = escapeHtmlProvisorio(nomeProvisorioAtual);
+    let optionsCatalogo = `<option value="${nomeProvEsc}">${nomeProvEsc}</option>`;
     (dadosMateriaisGlobais || []).forEach(m => {
       const nomeOficial = typeof m === 'object' ? (m.nome || m) : m;
       if (nomeOficial !== nomeProvisorioAtual) {
-        optionsCatalogo += `<option value="${nomeOficial}">${nomeOficial}</option>`;
+        const nomeOficialEsc = escapeHtmlProvisorio(nomeOficial);
+        optionsCatalogo += `<option value="${nomeOficialEsc}">${nomeOficialEsc}</option>`;
       }
     });
 
@@ -18353,7 +18355,7 @@ function renderizarTimelineEmElemento(dados, ids) {
       title: 'Corrigir e Oficializar Material',
       html: `
         <div class="text-start">
-          <p class="small text-muted mb-3">Nome cadastrado provisoriamente: <strong>${nomeProvisorioAtual}</strong></p>
+          <p class="small text-muted mb-3">Nome cadastrado provisoriamente: <strong>${nomeProvEsc}</strong></p>
           
           <div class="mb-3">
             <label class="form-label small fw-bold mb-1">Informe o Nome Definitivo / Oficial do Catálogo:</label>
@@ -18506,6 +18508,32 @@ function renderizarTimelineEmElemento(dados, ids) {
       
   }
 
+  function escapeHtmlProvisorio(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function executarAcaoTicketProvisorio(origem, acao, idx) {
+    const lista = origem === 'modal'
+      ? (window.listaTicketsPendentesGlobais || [])
+      : (window._ticketsProvisoriosTabela || []);
+    const t = lista[idx];
+    if (!t) return;
+
+    if (acao === 'aprovar') {
+      aprovarTicketDireto(t.idTicket, t.nomeProvisorio, t.classe1 || '', t.classe2 || '', t.classe3 || '');
+    } else if (acao === 'corrigir') {
+      corrigirEAProvarTicket(t.idTicket, t.nomeProvisorio, t.classe1 || '', t.classe2 || '', t.classe3 || '');
+    } else if (acao === 'rejeitar') {
+      rejeitarTicketMaterial(t.idTicket, t.nomeProvisorio);
+    }
+  }
+
   // Modal interativo para o Admin/DLOG avaliar, aceitar ou corrigir o nome do material
   function abrirModalGerenciarTicketsProvisorios() {
     const tickets = window.listaTicketsPendentesGlobais || [];
@@ -18528,16 +18556,17 @@ function renderizarTimelineEmElemento(dados, ids) {
           <tbody>
     `;
 
-    tickets.forEach(t => {
-      const dataFmt = new Date(t.data).toLocaleString('pt-BR');
+    tickets.forEach((t, idx) => {
+      const dataFmt = formatarDataHoraBrasil(t.data);
       htmlTabela += `
         <tr>
-          <td>${dataFmt}</td>
-          <td><span class="badge bg-secondary">${t.solicitante}</span></td>
-          <td class="fw-bold text-danger">${t.nomeProvisorio}</td>
+          <td>${escapeHtmlProvisorio(dataFmt)}</td>
+          <td><span class="badge bg-secondary">${escapeHtmlProvisorio(t.solicitante || 'N/D')}</span></td>
+          <td class="fw-bold text-danger">${escapeHtmlProvisorio(t.nomeProvisorio)}</td>
           <td class="text-center">
-            <button class="btn btn-sm btn-success fw-bold py-0 px-2 me-1" onclick="aprovarTicketDireto('${t.idTicket}', '${t.nomeProvisorio}')" title="Aprovar como está"><i class="fa-solid fa-check"></i></button>
-            <button class="btn btn-sm btn-primary fw-bold py-0 px-2" onclick="corrigirEAProvarTicket('${t.idTicket}', '${t.nomeProvisorio}')" title="Editar / Corrigir Nome"><i class="fa-solid fa-pen"></i></button>
+            <button class="btn btn-sm btn-success fw-bold py-0 px-2 me-1" onclick="executarAcaoTicketProvisorio('modal', 'aprovar', ${idx})" title="Aprovar como está"><i class="fa-solid fa-check"></i></button>
+            <button class="btn btn-sm btn-primary fw-bold py-0 px-2 me-1" onclick="executarAcaoTicketProvisorio('modal', 'corrigir', ${idx})" title="Editar / Corrigir Nome"><i class="fa-solid fa-pen"></i></button>
+            <button class="btn btn-sm btn-danger fw-bold py-0 px-2" onclick="executarAcaoTicketProvisorio('modal', 'rejeitar', ${idx})" title="Recusar Sugestão de Cadastro"><i class="fa-solid fa-ban"></i></button>
           </td>
         </tr>`;
     });
@@ -18569,10 +18598,12 @@ function renderizarTimelineEmElemento(dados, ids) {
     google.script.run
       .withSuccessHandler(tickets => {
         if (!tickets || tickets.length === 0) {
+          window._ticketsProvisoriosTabela = [];
           bloco.style.display = 'none';
           return;
         }
 
+        window._ticketsProvisoriosTabela = tickets;
         bloco.style.display = 'block';
         if (contador) contador.innerText = tickets.length;
 
@@ -18589,18 +18620,18 @@ function renderizarTimelineEmElemento(dados, ids) {
               </thead>
               <tbody>`;
 
-        tickets.forEach(t => {
+        tickets.forEach((t, idx) => {
           let dataFmt = formatarDataHoraBrasil(t.data);
 
           html += `
             <tr>
-              <td>${dataFmt}</td>
-              <td><span class="badge bg-secondary">${t.solicitante || 'N/D'}</span></td>
-              <td class="fw-bold text-danger">${t.nomeProvisorio}</td>
+              <td>${escapeHtmlProvisorio(dataFmt)}</td>
+              <td><span class="badge bg-secondary">${escapeHtmlProvisorio(t.solicitante || 'N/D')}</span></td>
+              <td class="fw-bold text-danger">${escapeHtmlProvisorio(t.nomeProvisorio)}</td>
               <td class="text-center">
-                <button class="btn btn-sm btn-success fw-bold py-0 px-2 me-1" onclick="aprovarTicketDireto('${t.idTicket}', '${t.nomeProvisorio}', '${t.classe1}', '${t.classe2}', '${t.classe3}')" title="Aprovar como está"><i class="fa-solid fa-check"></i></button>
-                <button class="btn btn-sm btn-primary fw-bold py-0 px-2 me-1" onclick="corrigirEAProvarTicket('${t.idTicket}', '${t.nomeProvisorio}', '${t.classe1}', '${t.classe2}', '${t.classe3}')" title="Corrigir / Ajustar e Oficializar"><i class="fa-solid fa-pen"></i></button>
-                <button class="btn btn-sm btn-danger fw-bold py-0 px-2" onclick="rejeitarTicketMaterial('${t.idTicket}', '${t.nomeProvisorio}')" title="Recusar Sugestão de Cadastro"><i class="fa-solid fa-ban"></i></button>
+                <button class="btn btn-sm btn-success fw-bold py-0 px-2 me-1" onclick="executarAcaoTicketProvisorio('tabela', 'aprovar', ${idx})" title="Aprovar como está"><i class="fa-solid fa-check"></i></button>
+                <button class="btn btn-sm btn-primary fw-bold py-0 px-2 me-1" onclick="executarAcaoTicketProvisorio('tabela', 'corrigir', ${idx})" title="Corrigir / Ajustar e Oficializar"><i class="fa-solid fa-pen"></i></button>
+                <button class="btn btn-sm btn-danger fw-bold py-0 px-2" onclick="executarAcaoTicketProvisorio('tabela', 'rejeitar', ${idx})" title="Recusar Sugestão de Cadastro"><i class="fa-solid fa-ban"></i></button>
               </td>
             </tr>`;
         });
@@ -18629,6 +18660,10 @@ function renderizarTimelineEmElemento(dados, ids) {
   }
 
   function corrigirEAProvarTicket(idTicket, nomeProvisorioAtual, c1Atual, c2Atual, c3Atual) {
+    if (!ehAdminGlobal()) {
+      Swal.fire('Acesso Restrito', 'O perfil de Comandante da Unidade não possui permissão para validar cadastros pendentes de materiais.', 'error');
+      return;
+    }
     const optC1 = `
       <option value="" disabled>Selecione...</option>
       <option value="OPERACIONAL">OPERACIONAL</option>
@@ -18700,11 +18735,13 @@ function renderizarTimelineEmElemento(dados, ids) {
     `;
 
     // Monta o catálogo do arquivo como options, incluindo o valor atual já selecionado
-    let optionsCatalogo = `<option value="${nomeProvisorioAtual}">${nomeProvisorioAtual}</option>`;
+    const nomeProvEsc = escapeHtmlProvisorio(nomeProvisorioAtual);
+    let optionsCatalogo = `<option value="${nomeProvEsc}">${nomeProvEsc}</option>`;
     (dadosMateriaisGlobais || []).forEach(m => {
       const nomeOficial = typeof m === 'object' ? (m.nome || m) : m;
       if (nomeOficial !== nomeProvisorioAtual) {
-        optionsCatalogo += `<option value="${nomeOficial}">${nomeOficial}</option>`;
+        const nomeOficialEsc = escapeHtmlProvisorio(nomeOficial);
+        optionsCatalogo += `<option value="${nomeOficialEsc}">${nomeOficialEsc}</option>`;
       }
     });
 
@@ -18712,7 +18749,7 @@ function renderizarTimelineEmElemento(dados, ids) {
       title: 'Corrigir e Oficializar Material',
       html: `
         <div class="text-start">
-          <p class="small text-muted mb-3">Nome cadastrado provisoriamente: <strong>${nomeProvisorioAtual}</strong></p>
+          <p class="small text-muted mb-3">Nome cadastrado provisoriamente: <strong>${nomeProvEsc}</strong></p>
           
           <div class="mb-3">
             <label class="form-label small fw-bold mb-1">Informe o Nome Definitivo / Oficial do Catálogo:</label>
@@ -18788,6 +18825,7 @@ function renderizarTimelineEmElemento(dados, ids) {
       .withSuccessHandler(res => {
         Swal.fire('Sucesso!', res.mensagem, 'success');
         carregarListaTicketsMateriaisPendentes(); // Atualiza a tabela tirando o ticket recém aprovado
+        if (typeof verificarNotificacoesTicketsProvisorios === 'function') verificarNotificacoesTicketsProvisorios();
       })
       .withFailureHandler(err => Swal.fire('Erro', err.message, 'error'))
       .avaliarTicketMaterialProvisorio({
@@ -18809,7 +18847,7 @@ function renderizarTimelineEmElemento(dados, ids) {
       title: 'Recusar Sugestão de Material',
       html: `
         <div class="text-start">
-          <p class="small text-muted mb-2">Material sugerido: <strong>${nomeProvisorio}</strong> (Ticket: ${idTicket})</p>
+          <p class="small text-muted mb-2">Material sugerido: <strong>${escapeHtmlProvisorio(nomeProvisorio)}</strong> (Ticket: ${escapeHtmlProvisorio(idTicket)})</p>
           <label class="form-label small fw-bold mb-1">Informe o motivo da recusa para ciência do Chefe de Setor:</label>
           <textarea id="swalMotivoRecusaMaterial" class="form-control" rows="3" placeholder="Ex: Material já catalogado sob outra denominação, item inadequado, etc."></textarea>
         </div>
