@@ -3008,6 +3008,9 @@
                 <i class="fa-solid fa-filter me-1 text-primary"></i>Filtre os materiais por hierarquia ou utilize a busca rápida.
               </div>
               <div class="d-flex align-items-center gap-2 justify-content-end botoes-filtro-checklist">
+                <button type="button" class="btn btn-sm btn-outline-primary shadow-xs flex-fill flex-md-grow-0" onclick="abrirModalUploadChecklistFisicoFiltroAtual()" title="Anexar Checklist Físico digitalizado para a localização filtrada">
+                  <i class="fa-solid fa-file-arrow-up me-1"></i> Upload Checklist Físico
+                </button>
                 <button type="button" class="btn btn-sm btn-outline-danger shadow-xs flex-fill flex-md-grow-0" onclick="abrirModalQrCodeFiltroAtual()" title="Gerar QR Code da visão selecionada">
                   <i class="fa-solid fa-qrcode me-1"></i> QR Code do Checklist
                 </button>
@@ -3015,46 +3018,6 @@
                   <i class="fa-solid fa-eraser me-1"></i> Limpar Filtros
                 </button>
               </div>
-            </div>
-          </div>
-
-          <!-- CARD: UPLOAD DE CHECKLIST FÍSICO COM DATA MANUAL -->
-          <div class="card border-primary border-opacity-25 bg-light mb-3 shadow-xs" id="cardChecklistFisicoUpload">
-            <div class="card-body p-3">
-              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
-                <div class="fw-bold text-primary small">
-                  <i class="fa-solid fa-file-arrow-up me-1"></i> Checklist Físico (Anexar Arquivo Digitalizado)
-                </div>
-                <span class="badge bg-white text-secondary border" style="font-size: 0.72rem;">
-                  <i class="fa-solid fa-paperclip me-1"></i> PDF, Imagem ou Planilha (máx. 10 MB)
-                </span>
-              </div>
-              <div class="row g-2 align-items-end">
-                <div class="col-md-5 col-12">
-                  <label class="form-label small fw-bold mb-1" for="inputArquivoChecklistFisico">
-                    <i class="fa-solid fa-upload me-1 text-secondary"></i> Arquivo do Checklist Físico:
-                  </label>
-                  <input type="file" class="form-control form-control-sm bg-white" id="inputArquivoChecklistFisico" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" onchange="aoSelecionarArquivoChecklistFisico(this)">
-                </div>
-                <div class="col-md-3 col-sm-6 col-12">
-                  <label class="form-label small fw-bold mb-1" for="inputDataChecklistFisico">
-                    <i class="fa-regular fa-calendar-days me-1 text-primary"></i> Data do Checklist (Manual):
-                  </label>
-                  <input type="date" class="form-control form-control-sm bg-white" id="inputDataChecklistFisico" title="Informe manualmente a data em que o checklist físico foi preenchido">
-                </div>
-                <div class="col-md-4 col-sm-6 col-12">
-                  <label class="form-label small fw-bold mb-1" for="inputObsChecklistFisico">
-                    <i class="fa-regular fa-comment-dots me-1 text-secondary"></i> Observação / Referência (Opcional):
-                  </label>
-                  <div class="input-group input-group-sm">
-                    <input type="text" class="form-control bg-white" id="inputObsChecklistFisico" placeholder="Ex: Viatura ABTS-01, serviço diurno...">
-                    <button type="button" class="btn btn-primary fw-bold px-3 text-nowrap" onclick="enviarChecklistFisicoUpload()" title="Assinar e enviar checklist físico">
-                      <i class="fa-solid fa-cloud-arrow-up me-1"></i> Enviar
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <div id="infoArquivoChecklistFisico" class="small text-muted mt-2" style="display: none;"></div>
             </div>
           </div>
 
@@ -22264,15 +22227,6 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     aplicarModoMobileGlobalSeNecessario();
     atualizarTextosChecklistPorPerfil();
 
-    const inputDtFis = document.getElementById('inputDataChecklistFisico');
-    if (inputDtFis && !inputDtFis.value) {
-      const hoje = new Date();
-      const yyyy = hoje.getFullYear();
-      const mm = String(hoje.getMonth() + 1).padStart(2, '0');
-      const dd = String(hoje.getDate()).padStart(2, '0');
-      inputDtFis.value = `${yyyy}-${mm}-${dd}`;
-    }
-
     const colOme = document.getElementById('colFiltroOmeChecklist');
     const selectFiltroOme = document.getElementById('filtroOmeChecklist');
     const selectFiltroSub = document.getElementById('filtroSubunidadeChecklist');
@@ -23097,6 +23051,16 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
   }
 
   function gerarHtmlChecklistUnit(tituloFlag, iconeFlag, corIconeFlag, listaItensLoc, unitIndex, locKey, subRes, omeRaw, locaisFilhos, badgeNivel = "") {
+    if (!window._checklistDivisoesMeta) window._checklistDivisoesMeta = {};
+    window._checklistDivisoesMeta[unitIndex] = {
+      unitIndex: unitIndex,
+      ome: omeRaw || '',
+      subunidade: subRes || '',
+      setor: tituloFlag || '',
+      localizacao: locKey || tituloFlag || '',
+      itens: Array.isArray(listaItensLoc) ? listaItensLoc : []
+    };
+
     let corpoHtml = gerarHtmlCorpoChecklistUnit(listaItensLoc, unitIndex, locKey, subRes, omeRaw, locaisFilhos);
     let collapseId = 'collapseLoc' + unitIndex;
     let headingId = 'headingLoc' + unitIndex;
@@ -23116,7 +23080,11 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
             <span class="badge bg-light text-secondary border ms-2 badge-div-status" id="badge-div-status-${unitIndex}" style="font-size: 0.72rem;"><i class="fa-solid fa-lock me-1"></i>Desabilitada</span>
             <span class="badge bg-danger ms-2 badge-avaria-loc" id="badge-avaria-loc-${unitIndex}" style="display: none; font-size: 0.72rem;"><i class="fa-solid fa-triangle-exclamation me-1"></i><span class="qtd-avaria-loc">0</span> avaria</span>
           </button>
-          <div class="bg-light px-2 d-flex align-items-center justify-content-center border-start" style="border-top-right-radius: 6px; border-bottom-right-radius: 6px;">
+          <div class="bg-light px-2 d-flex align-items-center justify-content-center gap-1 border-start" style="border-top-right-radius: 6px; border-bottom-right-radius: 6px;">
+            <button type="button" class="btn btn-sm btn-outline-primary px-2 py-1 shadow-xs d-flex align-items-center gap-1" title="Anexar Checklist Físico (Arquivo Digitalizado) desta Localização" data-index="${unitIndex}" data-ome="${encodeURIComponent(omeRaw || '')}" data-sub="${encodeURIComponent(subRes || '')}" data-setor="${encodeURIComponent(tituloFlag || '')}" data-loc="${encodeURIComponent(locKey || '')}" onclick="aoClicarUploadFisicoHeader(this, event)">
+              <i class="fa-solid fa-file-arrow-up"></i>
+              <span class="d-none d-sm-inline small fw-semibold">Upload Físico</span>
+            </button>
             <button type="button" class="btn btn-sm btn-outline-secondary px-2 py-1 shadow-xs d-flex align-items-center gap-1 btn-abrir-qrcode-modal" title="Visualizar Plaqueta / QR Code Público deste Checklist" data-ome="${encodeURIComponent(omeRaw || '')}" data-sub="${encodeURIComponent(subRes || '')}" data-setor="${encodeURIComponent(tituloFlag || '')}" onclick="aoClicarQrCodeHeader(this, event)">
               <i class="fa-solid fa-qrcode text-danger"></i>
               <span class="d-none d-sm-inline small fw-semibold">QR Code</span>
@@ -23144,6 +23112,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     }
 
     window.ITENS_CHECKLIST_ATUAL = itens || [];
+    window._checklistDivisoesMeta = {};
     const accordion = document.getElementById('accordionChecklistLocais');
     if (!accordion) return;
 
@@ -28778,56 +28747,84 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     });
   }
 
-  function aoSelecionarArquivoChecklistFisico(input) {
-    const infoEl = document.getElementById('infoArquivoChecklistFisico');
-    if (!infoEl) return;
-    const arquivo = input && input.files && input.files[0];
-    if (!arquivo) {
-      infoEl.style.display = 'none';
-      infoEl.innerHTML = '';
-      return;
+  function aoClicarUploadFisicoHeader(btn, event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
     }
-    const maxBytes = 10 * 1024 * 1024;
-    if (arquivo.size > maxBytes) {
-      Swal.fire('Arquivo Muito Grande', 'O arquivo selecionado ultrapassa o limite máximo de 10 MB. Compacte o PDF ou imagem antes de enviar.', 'warning');
-      input.value = '';
-      infoEl.style.display = 'none';
-      infoEl.innerHTML = '';
-      return;
-    }
-    const tamKb = arquivo.size >= 1024 * 1024
-      ? (arquivo.size / (1024 * 1024)).toFixed(2) + ' MB'
-      : Math.max(1, Math.round(arquivo.size / 1024)) + ' KB';
-    const nomeEsc = String(arquivo.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    infoEl.innerHTML = `<i class="fa-solid fa-circle-check text-success me-1"></i> Arquivo pronto para envio: <strong>${nomeEsc}</strong> <span class="badge bg-secondary ms-1">${tamKb}</span>`;
-    infoEl.style.display = 'block';
+    const idx = btn.getAttribute('data-index');
+    const metaSalvo = (window._checklistDivisoesMeta && idx !== null && window._checklistDivisoesMeta[idx])
+      ? window._checklistDivisoesMeta[idx]
+      : null;
+
+    const ome = decodeURIComponent(btn.getAttribute('data-ome') || '') || (metaSalvo && metaSalvo.ome) || (typeof OME_GLOBAL !== 'undefined' ? OME_GLOBAL : '');
+    const sub = decodeURIComponent(btn.getAttribute('data-sub') || '') || (metaSalvo && metaSalvo.subunidade) || (typeof SUBUNIDADE_GLOBAL !== 'undefined' ? SUBUNIDADE_GLOBAL : 'SEDE');
+    const setor = decodeURIComponent(btn.getAttribute('data-setor') || '') || (metaSalvo && metaSalvo.setor) || '';
+    const loc = decodeURIComponent(btn.getAttribute('data-loc') || '') || (metaSalvo && metaSalvo.localizacao) || setor;
+    const itens = (metaSalvo && Array.isArray(metaSalvo.itens)) ? metaSalvo.itens : [];
+
+    abrirModalUploadChecklistFisico({
+      ome: ome,
+      subunidade: sub,
+      setor: setor,
+      localizacao: loc,
+      itens: itens
+    });
   }
 
-  function enviarChecklistFisicoUpload() {
-    const inputArq = document.getElementById('inputArquivoChecklistFisico');
-    const inputData = document.getElementById('inputDataChecklistFisico');
-    const inputObs = document.getElementById('inputObsChecklistFisico');
-    const arquivo = inputArq && inputArq.files && inputArq.files[0];
-    const dataManual = inputData ? inputData.value.trim() : '';
-    const observacao = inputObs ? inputObs.value.trim() : '';
+  function abrirModalUploadChecklistFisicoFiltroAtual() {
+    const selOme = document.getElementById('filtroOmeChecklist');
+    const selSub = document.getElementById('filtroSubunidadeChecklist');
+    const selSetor = document.getElementById('filtroSetorChecklist');
+    const selLocal = document.getElementById('filtroLocalChecklist');
 
-    if (!arquivo) {
-      Swal.fire('Arquivo Obrigatório', 'Selecione o arquivo digitalizado (PDF, imagem ou planilha) do checklist físico para enviar.', 'warning');
-      if (inputArq) inputArq.focus();
-      return;
-    }
-    if (arquivo.size > 10 * 1024 * 1024) {
-      Swal.fire('Arquivo Muito Grande', 'O arquivo ultrapassa o limite máximo de 10 MB.', 'warning');
-      return;
-    }
-    if (!dataManual || !/^\d{4}-\d{2}-\d{2}$/.test(dataManual)) {
-      Swal.fire('Data Obrigatória', 'Informe manualmente a data em que o checklist físico foi preenchido.', 'warning');
-      if (inputData) inputData.focus();
+    let ome = (selOme && selOme.value && selOme.value !== 'TODAS' && selOme.value !== 'TODAS AS OMES')
+      ? selOme.value.trim()
+      : (typeof OME_GLOBAL !== 'undefined' ? OME_GLOBAL : '');
+    if (!ome) {
+      Swal.fire('Selecione a OME', 'Selecione uma OME nos filtros acima ou clique no botão "Upload Físico" diretamente na divisão desejada.', 'warning');
       return;
     }
 
-    const partesDt = dataManual.split('-');
-    const dataBr = `${partesDt[2]}/${partesDt[1]}/${partesDt[0]}`;
+    let sub = (selSub && selSub.value && selSub.value !== 'TODAS' && selSub.value !== 'TODAS AS SUBUNIDADES')
+      ? selSub.value.trim()
+      : (typeof SUBUNIDADE_GLOBAL !== 'undefined' ? SUBUNIDADE_GLOBAL : 'SEDE');
+    let setor = (selSetor && selSetor.value && selSetor.value !== 'TODOS' && selSetor.value !== 'TODOS OS SETORES')
+      ? selSetor.value.trim()
+      : '';
+    let localEsp = (selLocal && selLocal.value && selLocal.value !== 'TODOS' && selLocal.value !== 'TODOS OS LOCAIS')
+      ? selLocal.value.trim()
+      : '';
+
+    const partesLoc = [sub];
+    if (setor && setor.toUpperCase() !== sub.toUpperCase()) partesLoc.push(setor);
+    if (localEsp && localEsp.toUpperCase() !== setor.toUpperCase()) partesLoc.push(localEsp);
+
+    const itensFiltrados = (window.ITENS_CHECKLIST_ATUAL || []).filter(i => {
+      const mSub = !sub || sub === 'GERAL' || String(i.subunidade || 'SEDE').toUpperCase().includes(sub.toUpperCase());
+      const mSet = !setor || String(i.setor || '').toUpperCase() === setor.toUpperCase();
+      const mLoc = !localEsp || String(i.local || i.localizacao || '').toUpperCase() === localEsp.toUpperCase();
+      return mSub && mSet && mLoc;
+    });
+
+    abrirModalUploadChecklistFisico({
+      ome: ome,
+      subunidade: sub || 'SEDE',
+      setor: setor || sub || 'Geral',
+      localizacao: partesLoc.filter(Boolean).join(' > ') || ome,
+      itens: itensFiltrados
+    });
+  }
+
+  function abrirModalUploadChecklistFisico(meta) {
+    const ome = String((meta && meta.ome) || (typeof OME_GLOBAL !== 'undefined' ? OME_GLOBAL : '') || '').trim();
+    const subunidade = String((meta && meta.subunidade) || (typeof SUBUNIDADE_GLOBAL !== 'undefined' ? SUBUNIDADE_GLOBAL : 'SEDE') || 'SEDE').trim();
+    const setor = String((meta && meta.setor) || '').trim();
+    const localizacao = String((meta && meta.localizacao) || setor || subunidade).trim();
+    const itensDivisao = (meta && Array.isArray(meta.itens)) ? meta.itens : [];
+
+    const hoje = new Date();
+    const hojeIso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
 
     const inputCpfHtml = document.getElementById('inputCpfMilitarChecklist');
     let cpfPre = inputCpfHtml ? inputCpfHtml.value.trim() : '';
@@ -28835,68 +28832,282 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       cpfPre = usuarioSessaoAtual.cpf;
     }
     const nomeMilitar = (usuarioSessaoAtual && usuarioSessaoAtual.nome) ? usuarioSessaoAtual.nome : 'Militar Inspetor';
+    const escTxt = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-    const fOme = document.getElementById('filtroOmeChecklist');
-    const fSub = document.getElementById('filtroSubunidadeChecklist');
-    const fSet = document.getElementById('filtroSetorChecklist');
-    const fLoc = document.getElementById('filtroLocalChecklist');
+    // Opções dos materiais pertencentes a este checklist para registro de avaria (se ocorrer)
+    let opcoesItensHtml = '<option value="__GERAL__">-- Avaria Geral da Divisão / Outro Material --</option>';
+    itensDivisao.forEach((it, idx) => {
+      const patTxt = it.patrimonio && it.patrimonio !== '-' ? ` | Pat: ${it.patrimonio}` : '';
+      const locTxt = it.local && it.local !== '-' ? ` (${it.local})` : '';
+      const labelIt = `${it.item || ''} - ${it.objeto || 'Material'}${patTxt}${locTxt}`;
+      opcoesItensHtml += `<option value="${idx}">${escTxt(labelIt)}</option>`;
+    });
 
-    const omeCtx = (fOme && fOme.value && fOme.value !== 'TODAS') ? fOme.value : (typeof OME_GLOBAL !== 'undefined' ? OME_GLOBAL : '');
-    const subCtx = (fSub && fSub.value && fSub.value !== 'TODAS') ? fSub.value : (typeof SUBUNIDADE_GLOBAL !== 'undefined' ? SUBUNIDADE_GLOBAL : '');
-    const setCtx = (fSet && fSet.value && fSet.value !== 'TODOS') ? fSet.value : '';
-    const locCtx = (fLoc && fLoc.value && fLoc.value !== 'TODOS') ? fLoc.value : '';
-
-    const escTxt = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const localResumo = [omeCtx, subCtx, setCtx, locCtx].filter(Boolean).join(' > ') || 'Unidade Atual';
+    window._avariasChecklistFisicoTemp = [];
 
     Swal.fire({
-      title: '<i class="fa-solid fa-file-arrow-up text-primary me-2"></i> Assinar e Anexar Checklist Físico',
+      title: '<i class="fa-solid fa-file-arrow-up text-primary me-2"></i> Upload de Checklist Físico',
+      width: '720px',
       html: `
-        <div class="text-start">
-          <div class="p-2 mb-3 bg-light border rounded small">
-            <div><i class="fa-solid fa-paperclip me-1 text-primary"></i> Arquivo: <strong>${escTxt(arquivo.name)}</strong></div>
-            <div><i class="fa-regular fa-calendar-days me-1 text-primary"></i> Data do Checklist: <strong>${dataBr}</strong></div>
-            <div><i class="fa-solid fa-building me-1 text-secondary"></i> Referência: <strong>${escTxt(localResumo)}</strong></div>
-            ${observacao ? `<div><i class="fa-regular fa-comment-dots me-1 text-secondary"></i> Obs: <strong>${escTxt(observacao)}</strong></div>` : ''}
-            <hr class="my-1">
-            <div><i class="fa-solid fa-user-check me-1 text-success"></i> Militar: <strong>${escTxt(nomeMilitar)}</strong> | CPF: <strong>${escTxt(cpfPre || '---')}</strong></div>
-          </div>
-          ${!cpfPre ? `
-            <div class="mb-3">
-              <label class="form-label small fw-bold">Seu CPF:</label>
-              <input type="text" id="swalCpfFisico" class="form-control form-control-sm" placeholder="Digite seu CPF...">
+        <div class="text-start small">
+          <!-- IDENTIFICAÇÃO AUTOMÁTICA DO CHECKLIST -->
+          <div class="p-2.5 mb-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded">
+            <div class="fw-bold text-primary mb-1" style="font-size: 0.92rem;">
+              <i class="fa-solid fa-location-dot me-1"></i> ${escTxt(localizacao)}
             </div>
-          ` : `<input type="hidden" id="swalCpfFisico" value="${escTxt(cpfPre)}">`}
-          <div class="mb-2">
-            <label class="form-label small fw-bold">PIN de Assinatura (Senha):</label>
-            <input type="password" id="swalPinFisico" class="form-control" placeholder="Digite seu PIN..." autofocus style="font-size: 16px;">
+            <div class="d-flex flex-wrap gap-3 text-dark" style="font-size: 0.8rem;">
+              <span><strong>OME:</strong> ${escTxt(ome || 'CBMPE')}</span>
+              <span><strong>Subunidade:</strong> ${escTxt(subunidade)}</span>
+              <span><strong>Itens no Checklist:</strong> ${itensDivisao.length}</span>
+            </div>
+            <div class="text-muted mt-1" style="font-size: 0.76rem;">
+              <i class="fa-solid fa-user-check text-success me-1"></i> Inspetor: <strong>${escTxt(nomeMilitar)}</strong> | CPF: <strong>${escTxt(cpfPre || '---')}</strong>
+            </div>
+          </div>
+
+          <!-- UPLOAD + DATA MANUAL LADO A LADO -->
+          <div class="row g-2 mb-3">
+            <div class="col-md-7">
+              <label class="form-label fw-bold mb-1" for="swalArqChecklistFisico">
+                <i class="fa-solid fa-paperclip me-1 text-primary"></i> Arquivo do Checklist Físico: <span class="text-danger">*</span>
+              </label>
+              <input type="file" id="swalArqChecklistFisico" class="form-control form-control-sm" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx" onchange="aoMudarArquivoModalChecklistFisico(this)">
+              <div id="swalInfoArqChecklistFisico" class="text-muted mt-1" style="font-size: 0.74rem;">PDF, imagem ou planilha (máx. 10 MB).</div>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label fw-bold mb-1" for="swalDataChecklistFisico">
+                <i class="fa-regular fa-calendar-days me-1 text-primary"></i> Data do Checklist (Manual): <span class="text-danger">*</span>
+              </label>
+              <input type="date" id="swalDataChecklistFisico" class="form-control form-control-sm" value="${hojeIso}">
+              <div class="text-muted mt-1" style="font-size: 0.74rem;">Informe a data em que foi preenchido.</div>
+            </div>
+          </div>
+
+          <!-- REGISTRO OPCIONAL DE AVARIA / EXTRAVIO -->
+          <div class="border rounded p-2.5 mb-3 bg-light">
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" id="chkHouveAvariaFisico" onchange="alternarBlocoAvariaChecklistFisico(this.checked)">
+              <label class="form-check-label fw-bold text-dark" for="chkHouveAvariaFisico" style="cursor: pointer;">
+                <i class="fa-solid fa-triangle-exclamation text-danger me-1"></i> Registrar avaria ou extravio encontrado neste checklist físico
+              </label>
+            </div>
+
+            <div id="blocoAvariasChecklistFisico" class="mt-2 pt-2 border-top" style="display: none;">
+              <div class="row g-2 mb-2">
+                <div class="col-md-8">
+                  <label class="form-label fw-bold mb-1" style="font-size: 0.78rem;">Material / Item com Avaria:</label>
+                  <select id="swalItemAvariaFisico" class="form-select form-select-sm">
+                    ${opcoesItensHtml}
+                  </select>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label fw-bold mb-1" style="font-size: 0.78rem;">Tipo de Ocorrência:</label>
+                  <select id="swalTipoAvariaFisico" class="form-select form-select-sm">
+                    <option value="AVARIA">Avaria (SCD)</option>
+                    <option value="EXTRAVIADO">Extraviado</option>
+                  </select>
+                </div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label fw-bold mb-1" style="font-size: 0.78rem;">Descrição da Avaria / Extravio:</label>
+                <div class="input-group input-group-sm">
+                  <input type="text" id="swalDescAvariaFisico" class="form-control" placeholder="Ex: Mangueira rasgada, sem carga, extraviado...">
+                  <button type="button" class="btn btn-danger fw-bold px-3" onclick="adicionarAvariaListaChecklistFisico()">
+                    <i class="fa-solid fa-plus me-1"></i> Adicionar
+                  </button>
+                </div>
+              </div>
+              <div id="listaAvariasAdicionadasFisico" class="mt-2"></div>
+            </div>
+          </div>
+
+          <!-- OBSERVAÇÃO GERAL + ASSINATURA -->
+          <div class="mb-3">
+            <label class="form-label fw-bold mb-1" for="swalObsChecklistFisico">Observações Gerais (Opcional):</label>
+            <input type="text" id="swalObsChecklistFisico" class="form-control form-control-sm" placeholder="Ex: Turno diurno, conferência de passagem de serviço...">
+          </div>
+
+          <div class="row g-2">
+            ${!cpfPre ? `
+              <div class="col-md-6">
+                <label class="form-label fw-bold mb-1">Seu CPF: <span class="text-danger">*</span></label>
+                <input type="text" id="swalCpfFisico" class="form-control form-control-sm" placeholder="Digite seu CPF...">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold mb-1">PIN de Assinatura (Senha): <span class="text-danger">*</span></label>
+                <input type="password" id="swalPinFisico" class="form-control form-control-sm" placeholder="Digite seu PIN..." autocomplete="off">
+              </div>
+            ` : `
+              <input type="hidden" id="swalCpfFisico" value="${escTxt(cpfPre)}">
+              <div class="col-12">
+                <label class="form-label fw-bold mb-1">PIN de Assinatura (Senha): <span class="text-danger">*</span></label>
+                <input type="password" id="swalPinFisico" class="form-control form-control-sm" placeholder="Digite seu PIN de segurança..." autocomplete="off">
+              </div>
+            `}
           </div>
         </div>
       `,
       showCancelButton: true,
-      confirmButtonText: '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Confirmar e Enviar',
+      confirmButtonText: '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Assinar e Enviar',
       cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#0d6efd',
+      focusConfirm: false,
+      didOpen: () => {
+        window._itensModalChecklistFisicoAtual = itensDivisao;
+        window._ctxModalChecklistFisicoAtual = { ome, subunidade, setor, localizacao };
+
+        window.aoMudarArquivoModalChecklistFisico = function(inp) {
+          const el = document.getElementById('swalInfoArqChecklistFisico');
+          if (!el) return;
+          const arq = inp && inp.files && inp.files[0];
+          if (!arq) {
+            el.className = 'text-muted mt-1';
+            el.innerText = 'PDF, imagem ou planilha (máx. 10 MB).';
+            return;
+          }
+          if (arq.size > 10 * 1024 * 1024) {
+            el.className = 'text-danger fw-bold mt-1';
+            el.innerText = 'Arquivo excede o limite de 10 MB. Selecione um arquivo menor.';
+            inp.value = '';
+            return;
+          }
+          const tam = arq.size >= 1024 * 1024 ? (arq.size / (1024 * 1024)).toFixed(2) + ' MB' : Math.max(1, Math.round(arq.size / 1024)) + ' KB';
+          el.className = 'text-success fw-semibold mt-1';
+          el.innerHTML = `<i class="fa-solid fa-circle-check me-1"></i>Selecionado (${tam})`;
+        };
+
+        window.alternarBlocoAvariaChecklistFisico = function(mostrar) {
+          const bloco = document.getElementById('blocoAvariasChecklistFisico');
+          if (bloco) bloco.style.display = mostrar ? 'block' : 'none';
+        };
+
+        window.renderizarListaAvariasChecklistFisico = function() {
+          const cont = document.getElementById('listaAvariasAdicionadasFisico');
+          if (!cont) return;
+          const arr = window._avariasChecklistFisicoTemp || [];
+          if (arr.length === 0) {
+            cont.innerHTML = '';
+            return;
+          }
+          cont.innerHTML = arr.map((a, idx) => `
+            <div class="d-flex align-items-center justify-content-between p-1.5 px-2 mb-1 bg-white border border-danger border-opacity-25 rounded" style="font-size: 0.78rem;">
+              <div class="me-2">
+                <span class="badge ${a.isExtraviado ? 'bg-dark' : 'bg-danger'} me-1">${a.isExtraviado ? 'EXTRAVIADO' : 'AVARIA'}</span>
+                <strong>${escTxt(a.itemId ? (a.itemId + ' - ' + a.objeto) : a.objeto)}</strong>: ${escTxt(a.avaria)}
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1.5" onclick="removerAvariaListaChecklistFisico(${idx})" title="Remover">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          `).join('');
+        };
+
+        window.removerAvariaListaChecklistFisico = function(idx) {
+          (window._avariasChecklistFisicoTemp || []).splice(idx, 1);
+          window.renderizarListaAvariasChecklistFisico();
+        };
+
+        window.coletarAvariaDoFormFisico = function() {
+          const selVal = document.getElementById('swalItemAvariaFisico')?.value || '__GERAL__';
+          const tipoVal = document.getElementById('swalTipoAvariaFisico')?.value || 'AVARIA';
+          const descVal = (document.getElementById('swalDescAvariaFisico')?.value || '').trim();
+          const isExtr = (tipoVal === 'EXTRAVIADO');
+          if (!descVal && !isExtr) return null;
+          const descFinal = descVal || 'Material extraviado (registrado via checklist físico)';
+
+          let itemObj = null;
+          if (selVal !== '__GERAL__') {
+            itemObj = (window._itensModalChecklistFisicoAtual || [])[parseInt(selVal, 10)] || null;
+          }
+          const ctx = window._ctxModalChecklistFisicoAtual || {};
+          return {
+            itemId: itemObj ? (itemObj.item || '') : '',
+            objeto: itemObj ? (itemObj.objeto || 'Material') : ('AVARIA EM ' + (ctx.localizacao || 'CHECKLIST FÍSICO')),
+            localizacao: itemObj ? ([itemObj.subunidade, itemObj.setor, itemObj.local].filter(Boolean).join(' > ') || ctx.localizacao) : (ctx.localizacao || ''),
+            unidade: (itemObj && itemObj.unidade) ? itemObj.unidade : (ctx.ome || ''),
+            subunidade: (itemObj && itemObj.subunidade) ? itemObj.subunidade : (ctx.subunidade || ''),
+            avaria: descFinal,
+            isExtraviado: isExtr
+          };
+        };
+
+        window.adicionarAvariaListaChecklistFisico = function() {
+          const itemAv = window.coletarAvariaDoFormFisico();
+          if (!itemAv) {
+            const inp = document.getElementById('swalDescAvariaFisico');
+            if (inp) inp.focus();
+            Swal.showValidationMessage('Descreva a avaria antes de clicar em Adicionar.');
+            return;
+          }
+          Swal.resetValidationMessage();
+          window._avariasChecklistFisicoTemp.push(itemAv);
+          const inpDesc = document.getElementById('swalDescAvariaFisico');
+          if (inpDesc) inpDesc.value = '';
+          window.renderizarListaAvariasChecklistFisico();
+        };
+      },
       preConfirm: async () => {
-        const cpf = document.getElementById('swalCpfFisico').value.trim();
-        const pin = document.getElementById('swalPinFisico').value.trim();
-        if (!cpf || !pin) {
-          Swal.showValidationMessage('Preencha CPF e PIN de segurança.');
+        const inpArq = document.getElementById('swalArqChecklistFisico');
+        const arquivo = inpArq && inpArq.files && inpArq.files[0];
+        const dataManual = (document.getElementById('swalDataChecklistFisico')?.value || '').trim();
+        const obs = (document.getElementById('swalObsChecklistFisico')?.value || '').trim();
+        const cpf = (document.getElementById('swalCpfFisico')?.value || '').trim();
+        const pin = (document.getElementById('swalPinFisico')?.value || '').trim();
+        const marcouAvaria = document.getElementById('chkHouveAvariaFisico')?.checked || false;
+
+        if (!arquivo) {
+          Swal.showValidationMessage('Selecione o arquivo digitalizado do checklist físico.');
           return false;
         }
+        if (arquivo.size > 10 * 1024 * 1024) {
+          Swal.showValidationMessage('O arquivo ultrapassa o limite máximo de 10 MB.');
+          return false;
+        }
+        if (!dataManual || !/^\d{4}-\d{2}-\d{2}$/.test(dataManual)) {
+          Swal.showValidationMessage('Informe manualmente uma data válida para o checklist.');
+          return false;
+        }
+        if (!cpf || !pin) {
+          Swal.showValidationMessage('Informe CPF e PIN de assinatura.');
+          return false;
+        }
+
+        let avariasFinais = (window._avariasChecklistFisicoTemp || []).slice();
+        if (marcouAvaria) {
+          const descPendente = (document.getElementById('swalDescAvariaFisico')?.value || '').trim();
+          const tipoPendente = document.getElementById('swalTipoAvariaFisico')?.value || 'AVARIA';
+          if (descPendente || (avariasFinais.length === 0 && tipoPendente === 'EXTRAVIADO')) {
+            const avAuto = window.coletarAvariaDoFormFisico();
+            if (avAuto) avariasFinais.push(avAuto);
+          }
+          if (avariasFinais.length === 0) {
+            Swal.showValidationMessage('Você marcou que houve avaria/extravio. Informe a descrição da ocorrência ou desmarque a opção.');
+            return false;
+          }
+        }
+
         Swal.showLoading();
         const resPin = await validarPinAssinatura(cpf, pin);
         if (!resPin.valido) {
           Swal.showValidationMessage(resPin.mensagem || 'PIN Inválido');
           return false;
         }
-        return { cpfMilitar: cpf };
+
+        return {
+          arquivo: arquivo,
+          dataManual: dataManual,
+          observacao: obs,
+          cpfMilitar: cpf,
+          inconsistencias: avariasFinais
+        };
       }
     }).then(res => {
       if (!res.isConfirmed || !res.value) return;
+      const { arquivo, dataManual, observacao, cpfMilitar, inconsistencias } = res.value;
 
       Swal.fire({
-        title: 'Enviando arquivo...',
-        text: 'Salvando checklist físico no Google Drive e registrando na base...',
+        title: 'Enviando checklist físico...',
+        text: 'Salvando arquivo no Google Drive e registrando na base...',
         allowOutsideClick: false,
         didOpen: () => Swal.showLoading()
       });
@@ -28908,13 +29119,6 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
 
         google.script.run
           .withSuccessHandler(r => {
-            if (inputArq) inputArq.value = '';
-            if (inputObs) inputObs.value = '';
-            const infoEl = document.getElementById('infoArquivoChecklistFisico');
-            if (infoEl) {
-              infoEl.style.display = 'none';
-              infoEl.innerHTML = '';
-            }
             const btnLink = (r && r.urlArquivo)
               ? `<div class="mt-3"><a href="${r.urlArquivo}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary fw-bold"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Abrir Arquivo Anexado</a></div>`
               : '';
@@ -28928,13 +29132,15 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
             Swal.fire('Erro', err.message || 'Falha ao enviar o checklist físico.', 'error');
           })
           .enviarChecklistFisico({
-            cpfMilitar: res.value.cpfMilitar,
+            cpfMilitar: cpfMilitar,
             dataManual: dataManual,
-            omeContexto: omeCtx,
-            subunidadeContexto: subCtx,
-            setorContexto: setCtx,
-            localContexto: locCtx,
+            omeContexto: ome,
+            subunidadeContexto: subunidade,
+            setorContexto: setor,
+            localContexto: localizacao,
+            totalItens: itensDivisao.length,
             observacao: observacao,
+            inconsistencias: inconsistencias,
             arquivoBase64: base64Data,
             arquivoNome: arquivo.name,
             arquivoMime: arquivo.type || 'application/octet-stream'

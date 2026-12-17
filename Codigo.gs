@@ -17677,6 +17677,8 @@ function enviarChecklistFisico(dados) {
       : subunidadeMilitar;
     var setorCtx = String(dados.setorContexto || "").trim();
     var localCtx = String(dados.localContexto || "").trim();
+    var totalItensDiv = parseInt(dados.totalItens || 0, 10) || 0;
+    var inconsistencias = Array.isArray(dados.inconsistencias) ? dados.inconsistencias : [];
 
     // Monta timestamp com a data manual informada + hora atual de Recife (-03:00)
     var agora = new Date();
@@ -17718,38 +17720,84 @@ function enviarChecklistFisico(dados) {
     var fileId = arquivoDrive.getId();
     var urlArquivo = "https://drive.google.com/file/d/" + fileId + "/view";
 
-    var partesLocal = [subFinal];
-    if (setorCtx && setorCtx.toUpperCase() !== "TODOS") partesLocal.push(setorCtx);
-    if (localCtx && localCtx.toUpperCase() !== "TODOS") partesLocal.push(localCtx);
-    var localizacaoTexto = "CHECKLIST FÍSICO - " + (partesLocal.filter(Boolean).join(" > ") || omeFinal);
+    var localizacaoTexto = "";
+    if (localCtx && localCtx.toUpperCase() !== "TODOS") {
+      localizacaoTexto = "CHECKLIST FÍSICO - " + localCtx;
+    } else {
+      var partesLocal = [subFinal];
+      if (setorCtx && setorCtx.toUpperCase() !== "TODOS" && setorCtx.toUpperCase() !== subFinal.toUpperCase()) {
+        partesLocal.push(setorCtx);
+      }
+      localizacaoTexto = "CHECKLIST FÍSICO - " + (partesLocal.filter(Boolean).join(" > ") || omeFinal);
+    }
+
+    var resumoConformidade = inconsistencias.length === 0
+      ? ("Sem alterações" + (totalItensDiv > 0 ? " (" + totalItensDiv + " itens)" : ""))
+      : (inconsistencias.length + " avaria(s) registrada(s)");
 
     var detalhesTexto = "Arquivo: " + arquivoNome +
-      " | Data informada: " + dataBrManual +
+      " | " + resumoConformidade +
+      " | Data: " + dataBrManual +
       (observacao ? " | Obs: " + observacao : "") +
       " | ARQUIVO: " + urlArquivo;
 
     var idTicket = "CHK-FIS-" + new Date().getTime();
+    var sqlInserts = [];
 
-    var sqlInsert = "INSERT INTO `" + PROJECT_ID + "." + DATASET_ID + ".tb_CheckList` " +
+    sqlInserts.push(
+      "INSERT INTO `" + PROJECT_ID + "." + DATASET_ID + ".tb_CheckList` " +
       "(ID_TICKET_OU_LOG, DATA_HORA, CPF_INSPETOR, OME, SUBUNIDADE, ITEM_ID, MATERIAL, LOCALIZACAO, AVARIA_RELATADA, STATUS_TICKET) " +
       "VALUES ('" + limparSQL(idTicket) + "', CAST('" + limparSQL(dataIsoManual) + "' AS TIMESTAMP), '" + limparSQL(cpfMilitar) + "', '" +
       limparSQL(omeFinal) + "', '" + limparSQL(subFinal) + "', '', 'CHECKLIST FÍSICO ANEXADO', '" +
-      limparSQL(localizacaoTexto) + "', '" + limparSQL(detalhesTexto) + "', 'CHECKLIST_FISICO')";
+      limparSQL(localizacaoTexto) + "', '" + limparSQL(detalhesTexto) + "', 'CHECKLIST_FISICO')"
+    );
 
-    executarConsultaBigQuerySegura(sqlInsert, true);
+    if (inconsistencias.length > 0) {
+      inconsistencias.forEach(function(inc, aIdx) {
+        var avariaDesc = String(inc.avaria || "").trim();
+        if (!avariaDesc) return;
+        if (inc.isExtraviado && avariaDesc.toUpperCase().indexOf("[EXTRAVIADO]") === -1) {
+          avariaDesc = "[EXTRAVIADO] " + avariaDesc;
+        }
+        var avariaCompleta = avariaDesc + " (Checklist Físico " + dataBrManual + ") | ARQUIVO: " + urlArquivo;
+        var itemIdInc = String(inc.itemId || "").trim();
+        var objInc = String(inc.objeto || "AVARIA EM CHECKLIST FÍSICO").trim();
+        var locInc = String(inc.localizacao || localizacaoTexto).trim();
+        var omeInc = String(inc.unidade || omeFinal).trim();
+        var subInc = String(inc.subunidade || subFinal).trim();
+
+        sqlInserts.push(
+          "INSERT INTO `" + PROJECT_ID + "." + DATASET_ID + ".tb_CheckList` " +
+          "(ID_TICKET_OU_LOG, DATA_HORA, CPF_INSPETOR, OME, SUBUNIDADE, ITEM_ID, MATERIAL, LOCALIZACAO, AVARIA_RELATADA, STATUS_TICKET) " +
+          "VALUES ('" + limparSQL(idTicket) + "-A" + (aIdx + 1) + "', CAST('" + limparSQL(dataIsoManual) + "' AS TIMESTAMP), '" + limparSQL(cpfMilitar) + "', '" +
+          limparSQL(omeInc) + "', '" + limparSQL(subInc) + "', '" + limparSQL(itemIdInc) + "', '" + limparSQL(objInc) + "', '" +
+          limparSQL(locInc) + "', '" + limparSQL(avariaCompleta) + "', 'AGUARDANDO_CHEFE')"
+        );
+      });
+    }
+
+    sqlInserts.forEach(function(sql) {
+      executarConsultaBigQuerySegura(sql, true);
+    });
 
     try {
       registrarLogAuditoria(
         "CHECKLIST_FISICO_UPLOAD",
-        "Militar CPF " + cpfMilitar + " anexou checklist físico (" + arquivoNome + ") referente à data " + dataBrManual + " para OME " + omeFinal + " / Subunidade " + subFinal + (observacao ? " - Obs: " + observacao : "")
+        "Militar CPF " + cpfMilitar + " anexou checklist físico (" + arquivoNome + ") de [" + localizacaoTexto + "] referente à data " + dataBrManual + " para OME " + omeFinal + " / Subunidade " + subFinal +
+        (inconsistencias.length > 0 ? " com " + inconsistencias.length + " avaria(s) apontada(s)" : " (sem alterações)") +
+        (observacao ? " - Obs: " + observacao : "")
       );
     } catch (eLog) {}
+
+    var msgFinal = inconsistencias.length > 0
+      ? "Checklist físico anexado para a data " + dataBrManual + " com " + inconsistencias.length + " avaria(s) enviada(s) para análise da chefia!"
+      : "Checklist físico anexado e registrado com sucesso para a data " + dataBrManual + "!";
 
     return {
       sucesso: true,
       protocolo: idTicket,
       urlArquivo: urlArquivo,
-      mensagem: "Checklist físico anexado e registrado com sucesso para a data " + dataBrManual + "!"
+      mensagem: msgFinal
     };
   } catch (err) {
     console.error("Erro em enviarChecklistFisico: " + err.message);
