@@ -2676,8 +2676,8 @@
               </select>
             </div>
             <div class="col-md-2">
-              <label class="form-label small fw-bold mb-1">CPF do Recebedor:</label>
-              <input type="text" id="inputCpfMilitarCautela" class="form-control form-control-sm" placeholder="Apenas números">
+              <label class="form-label small fw-bold mb-1">CPF do Recebedor (Opcional):</label>
+              <input type="text" id="inputCpfMilitarCautela" class="form-control form-control-sm" placeholder="Automático ou opcional">
             </div>
             <div class="col-md-3">
               <label class="form-label small fw-bold mb-1"><i class="fa-regular fa-calendar-check text-primary me-1"></i> Previsão de Devolução:</label>
@@ -28007,18 +28007,20 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       return;
     }
 
-    if (!cpfMilitarLimpo || cpfMilitarLimpo.length !== 11) {
+    if (cpfMilitarLimpo && cpfMilitarLimpo.length !== 11) {
       Swal.fire({
         icon: 'warning',
-        title: 'CPF Obrigatório',
-        text: 'O recebedor selecionado (' + (postoMilitar ? postoMilitar + ' ' : '') + nomeMilitar + ') não possui CPF válido (11 dígitos). Preencha o campo "CPF do Militar / Civil" antes de prosseguir com a confirmação.'
+        title: 'CPF Incompleto',
+        text: 'O CPF informado possui menos ou mais de 11 dígitos. Corrija o número ou deixe o campo em branco para prosseguir utilizando a matrícula/identificação do recebedor.'
       });
       if (inputCpfMilitar) inputCpfMilitar.focus();
       return;
     }
 
     const ehCivil = String(postoMilitar || '').toUpperCase() === 'CIVIL';
-    const cpfFormatado = cpfMilitarLimpo.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+    const temCpfValido = cpfMilitarLimpo.length === 11;
+    const padraoSei = ehCivil || !temCpfValido;
+    const cpfFormatado = temCpfValido ? cpfMilitarLimpo.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : 'Não informado';
 
     Swal.fire({
       title: '<i class="fa-solid fa-signature text-primary me-2"></i> Confirmação de Acautelamento',
@@ -28031,7 +28033,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
               ${postoMilitar ? postoMilitar + ' ' : ''}${nomeMilitar}
             </div>
             <div class="small text-muted">
-              ${matriculaMilitar ? `Matrícula: <strong>${matriculaMilitar}</strong> | ` : ''}CPF: <strong class="text-dark font-monospace">${cpfFormatado}</strong>
+              ${matriculaMilitar ? `Matrícula: <strong>${matriculaMilitar}</strong> | ` : ''}CPF: ${temCpfValido ? `<strong class="text-dark font-monospace">${cpfFormatado}</strong>` : `<span class="text-muted fst-italic">Não informado</span>`}
             </div>
             <div class="small text-muted mt-1 d-flex flex-wrap gap-3">
               <span><i class="fa-solid fa-boxes-stacked me-1"></i> Total de Itens: <strong>${itensIds.length}</strong> selecionado(s)</span>
@@ -28059,7 +28061,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           <div class="row g-2 mb-3">
             <div class="col-6">
               <div class="form-check p-2 rounded border bg-white shadow-sm h-100" style="cursor: pointer;" onclick="document.getElementById('radioConfirmacaoPin').checked=true; alternarFormaConfirmacaoCautelaModal('PIN');">
-                <input class="form-check-input ms-1 me-2" type="radio" name="formaConfirmacaoCautela" id="radioConfirmacaoPin" value="PIN" ${ehCivil ? '' : 'checked'} onchange="alternarFormaConfirmacaoCautelaModal('PIN')">
+                <input class="form-check-input ms-1 me-2" type="radio" name="formaConfirmacaoCautela" id="radioConfirmacaoPin" value="PIN" ${padraoSei ? '' : 'checked'} onchange="alternarFormaConfirmacaoCautelaModal('PIN')">
                 <label class="form-check-label fw-bold small text-dark" for="radioConfirmacaoPin" style="cursor: pointer;">
                   <i class="fa-solid fa-key text-primary me-1"></i> Assinatura por PIN
                 </label>
@@ -28068,7 +28070,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
             </div>
             <div class="col-6">
               <div class="form-check p-2 rounded border bg-white shadow-sm h-100" style="cursor: pointer;" onclick="document.getElementById('radioConfirmacaoSei').checked=true; alternarFormaConfirmacaoCautelaModal('SEI');">
-                <input class="form-check-input ms-1 me-2" type="radio" name="formaConfirmacaoCautela" id="radioConfirmacaoSei" value="SEI" ${ehCivil ? 'checked' : ''} onchange="alternarFormaConfirmacaoCautelaModal('SEI')">
+                <input class="form-check-input ms-1 me-2" type="radio" name="formaConfirmacaoCautela" id="radioConfirmacaoSei" value="SEI" ${padraoSei ? 'checked' : ''} onchange="alternarFormaConfirmacaoCautelaModal('SEI')">
                 <label class="form-check-label fw-bold small text-dark" for="radioConfirmacaoSei" style="cursor: pointer;">
                   <i class="fa-solid fa-file-contract text-success me-1"></i> Template / Documento SEI
                 </label>
@@ -28078,14 +28080,14 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           </div>
 
           <!-- BLOCO 1: CONFIRMAÇÃO POR PIN -->
-          <div id="blocoConfirmacaoPinCautela" style="display: ${ehCivil ? 'none' : 'block'};">
+          <div id="blocoConfirmacaoPinCautela" style="display: ${padraoSei ? 'none' : 'block'};">
             <div class="alert alert-info py-2 px-3 mb-2 small" style="font-size: 0.78rem;">
-              <i class="fa-solid fa-circle-info me-1"></i> O militar recebedor deve assinar informando seu PIN de transação pessoal.
+              <i class="fa-solid fa-circle-info me-1"></i> O militar recebedor deve assinar informando seu PIN de transação pessoal.${!temCpfValido ? ' Caso não possua o CPF cadastrado, informe-o abaixo ou utilize a confirmação via <strong>Template / Documento SEI</strong>.' : ''}
             </div>
             <div class="row g-2">
               <div class="col-md-6">
                 <label class="form-label small fw-bold">CPF do Recebedor:</label>
-                <input type="text" id="swalCpf" class="form-control form-control-sm bg-light font-monospace fw-bold" value="${cpfMilitarLimpo}" readonly>
+                <input type="text" id="swalCpf" class="form-control form-control-sm ${temCpfValido ? 'bg-light' : ''} font-monospace fw-bold" value="${cpfMilitarLimpo}" placeholder="Apenas números (11 dígitos)" ${temCpfValido ? 'readonly' : ''}>
               </div>
               <div class="col-md-6">
                 <label class="form-label small fw-bold">PIN de Assinatura:</label>
@@ -28095,9 +28097,9 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           </div>
 
           <!-- BLOCO 2: CONFIRMAÇÃO POR TEMPLATE SEI -->
-          <div id="blocoConfirmacaoSeiCautela" style="display: ${ehCivil ? 'block' : 'none'};">
+          <div id="blocoConfirmacaoSeiCautela" style="display: ${padraoSei ? 'block' : 'none'};">
             <div class="alert alert-warning py-2 px-3 mb-2 small" style="font-size: 0.78rem;">
-              <i class="fa-solid fa-file-circle-check me-1"></i> Confirmação com <strong>Template / Documento SEI</strong> como justificativa documental. Dispensa o PIN do recebedor e vincula a homologação à sua responsabilidade funcional.
+              <i class="fa-solid fa-file-circle-check me-1"></i> Confirmação com <strong>Template / Documento SEI</strong> como justificativa documental. Dispensa o PIN e o CPF do recebedor e vincula a homologação à sua responsabilidade funcional.
             </div>
             <div class="mb-2">
               <label class="form-label small fw-bold">Template / Documento SEI: <span class="text-danger">*</span></label>
@@ -28123,8 +28125,13 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           if (tipo === 'PIN') {
             if (bPin) bPin.style.display = 'block';
             if (bSei) bSei.style.display = 'none';
+            const cpfIn = document.getElementById('swalCpf');
             const pinIn = document.getElementById('swalPin');
-            if (pinIn) pinIn.focus();
+            if (!temCpfValido && cpfIn && !cpfIn.value.trim()) {
+              cpfIn.focus();
+            } else if (pinIn) {
+              pinIn.focus();
+            }
           } else {
             if (bPin) bPin.style.display = 'none';
             if (bSei) bSei.style.display = 'block';
@@ -28133,7 +28140,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           }
         };
 
-        if (ehCivil) {
+        if (padraoSei) {
           const seiIn = document.getElementById('swalTemplateSei');
           if (seiIn) seiIn.focus();
         } else {
@@ -28158,18 +28165,23 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           const cpfDigitado = (document.getElementById('swalCpf') ? document.getElementById('swalCpf').value : '').trim().replace(/\D/g, '');
           const pin = (document.getElementById('swalPin') ? document.getElementById('swalPin').value : '').trim();
 
+          if (!cpfDigitado || cpfDigitado.length !== 11) {
+            Swal.showValidationMessage('Para assinar por PIN informe um CPF válido (11 dígitos), ou selecione "Template / Documento SEI" para prosseguir sem CPF.');
+            return false;
+          }
+
           if (!pin) {
             Swal.showValidationMessage('Informe o PIN do recebedor ou selecione a opção "Template / Documento SEI" para confirmar por processo documental.');
             return false;
           }
 
-          if (cpfDigitado !== cpfMilitarLimpo) {
+          if (temCpfValido && cpfDigitado !== cpfMilitarLimpo) {
             Swal.showValidationMessage(`A cautela só pode ser assinada pelo militar selecionado (${postoMilitar ? postoMilitar + ' ' : ''}${nomeMilitar} - CPF ${cpfFormatado}).`);
             return false;
           }
 
           Swal.showLoading();
-          const resPin = await validarPinAssinatura(cpfMilitarLimpo, pin);
+          const resPin = await validarPinAssinatura(cpfDigitado, pin);
           if (!resPin.valido) {
             Swal.showValidationMessage(resPin.mensagem || 'PIN inválido para o militar selecionado (' + nomeMilitar + '). Se não possuir o PIN, utilize a opção "Template / Documento SEI".');
             return false;
@@ -28177,7 +28189,8 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
 
           return {
             formaConfirmacao: 'PIN',
-            cpfResponsavel: cpfMilitarLimpo,
+            cpfResponsavel: cpfDigitado,
+            cpfMilitarFinal: cpfDigitado,
             docSeiFinal: docSei,
             dataPrevistaDevolucao: dataPrevFinal,
             observacoes: observacoes
@@ -28200,6 +28213,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           return {
             formaConfirmacao: 'SEI',
             cpfResponsavel: cpfOp,
+            cpfMilitarFinal: cpfMilitarLimpo,
             templateSei: templateSei,
             justificativa: justificativa,
             docSeiFinal: docFinal,
@@ -28281,7 +28295,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
             nomeMilitar: nomeMilitar,
             postoMilitar: postoMilitar,
             matriculaMilitar: matriculaMilitar,
-            cpfMilitar: cpfMilitarLimpo,
+            cpfMilitar: res.value.cpfMilitarFinal || cpfMilitarLimpo,
             docSei: res.value.docSeiFinal,
             observacoes: res.value.observacoes,
             cpfResponsavel: res.value.cpfResponsavel,

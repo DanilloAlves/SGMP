@@ -16015,6 +16015,11 @@ function gerarTermoAcautelamentoPdf_(dados) {
     "</tr>";
   }
 
+  var idRecebAss = String(dados.cpfMilitar || "").trim();
+  var rotuloIdAss = (idRecebAss && idRecebAss.indexOf("Mat:") === 0)
+    ? idRecebAss
+    : ((idRecebAss && idRecebAss !== "S/CPF") ? ("CPF: " + idRecebAss) : (dados.matriculaMilitar ? ("Mat: " + dados.matriculaMilitar) : "Identificado por Nome/Matrícula"));
+
   var html = "<!DOCTYPE html>" +
     "<html>" +
     "<head>" +
@@ -16120,7 +16125,7 @@ function gerarTermoAcautelamentoPdf_(dados) {
         "<div class='linha-ass'>" +
           "<div class='traco'></div>" +
           "<strong>" + (dados.postoMilitar ? dados.postoMilitar + " " : "") + dados.nomeMilitar + "</strong><br>" +
-          "<span style='font-size: 10px; color: #475569;'>Militar / Civil Recebedor (CPF: " + dados.cpfMilitar + ")</span><br>" +
+          "<span style='font-size: 10px; color: #475569;'>Militar / Civil Recebedor (" + rotuloIdAss + ")</span><br>" +
           (dados.formaConfirmacao === "PIN" ? "<span class='carimbo-pin'><i class='fa-solid fa-check'></i> ASSINADO ELETRONICAMENTE POR PIN</span>" : "<span style='font-size: 9px; color: #166534;'>Justificativa SEI: " + (dados.docSei || "Anexo Documental") + "</span>") +
         "</div>" +
         "<div class='linha-ass'>" +
