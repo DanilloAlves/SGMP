@@ -21228,6 +21228,12 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     const inputCpf = document.getElementById('inputCpfMilitarCautela');
     if (!sel || !inputCpf) return;
 
+    // Sempre limpa imediatamente o CPF anterior e invalida buscas assíncronas pendentes
+    window._seqBuscaCpfCautela = (window._seqBuscaCpfCautela || 0) + 1;
+    const seqAtual = window._seqBuscaCpfCautela;
+    inputCpf.value = '';
+    inputCpf.placeholder = 'Automático ou opcional';
+
     let opt = null;
     if (window.jQuery) {
       opt = $(sel).find(':selected')[0];
@@ -21237,7 +21243,6 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     }
 
     if (!opt || !opt.value) {
-      inputCpf.value = '';
       return;
     }
 
@@ -21275,17 +21280,24 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       inputCpf.placeholder = "Localizando CPF...";
       google.script.run
         .withSuccessHandler(cpfRetornado => {
-          inputCpf.placeholder = "Apenas números";
+          if (seqAtual !== window._seqBuscaCpfCautela) return;
+          inputCpf.placeholder = "Automático ou opcional";
           if (cpfRetornado) {
             const cpfL = String(cpfRetornado).replace(/\D/g, '');
             if (cpfL) {
               inputCpf.value = cpfL;
               opt.setAttribute('data-cpf', cpfL);
+            } else {
+              inputCpf.value = '';
             }
+          } else {
+            inputCpf.value = '';
           }
         })
         .withFailureHandler(() => {
-          inputCpf.placeholder = "Apenas números";
+          if (seqAtual !== window._seqBuscaCpfCautela) return;
+          inputCpf.placeholder = "Automático ou opcional";
+          inputCpf.value = '';
         })
         .buscarCpfMilitar(nomeMilitar, matriculaMilitar);
     }
