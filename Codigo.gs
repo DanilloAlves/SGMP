@@ -5087,84 +5087,126 @@ function getResumoOmesComTotais() {
 
 
 
-function getMateriaisPlanilhaCompras() {
+function invalidarCacheCatalogoMateriais_() {
   try {
-    var cacheKey = "CACHE_MATERIAIS_COMPRAS_LISTA";
+    if (typeof _cacheCatalogoClassesMem !== 'undefined') _cacheCatalogoClassesMem = null;
+    if (typeof _cacheMapaClassificacaoConsumo !== 'undefined') _cacheMapaClassificacaoConsumo = null;
     var cache = CacheService.getScriptCache();
     if (cache) {
+      var chaves = [
+        "CACHE_MATERIAIS_COMPRAS_LISTA",
+        "CACHE_MATERIAIS_COMPRAS_LISTA_V2",
+        "MAPA_CATALOGO_CLASSES_DASH_V4",
+        "MAPA_CATALOGO_CLASSES_DASH_V5",
+        "MAPA_CATALOGO_CLASSES_DASH_V6",
+        "MAPA_CATALOGO_CLASSES_DASH_V7",
+        "MAPA_MATERIAIS_CONSUMO_V2"
+      ];
+      chaves.forEach(function(k) {
+        try { cache.remove(k); } catch(e1) {}
+        try { cache.remove(k + "_META"); } catch(e2) {}
+        for (var p = 0; p < 10; p++) {
+          try { cache.remove(k + "_P" + p); } catch(e3) {}
+        }
+      });
+    }
+  } catch (eInv) {}
+}
+
+function getMateriaisPlanilhaCompras(forcarAtualizacao) {
+  try {
+    var cacheKey = "CACHE_MATERIAIS_COMPRAS_LISTA_V2";
+    var cache = CacheService.getScriptCache();
+    if (!forcarAtualizacao && cache) {
       var cached = cache.get(cacheKey);
       if (cached) { try { return JSON.parse(cached); } catch(e){} }
+      if (typeof lerDeCacheChunked_ === 'function') {
+        var cachedChunked = lerDeCacheChunked_(cacheKey);
+        if (cachedChunked && Array.isArray(cachedChunked) && cachedChunked.length > 0) {
+          return cachedChunked;
+        }
+      }
     }
 
     var ss = abrirPlanilhaSegura_(ID_PLANILHA_COMPRAS);
-
-    var sheet = ss.getSheets()[0]; 
-
-    if (!sheet || sheet.getLastRow() <= 1) return [];
-
-
-
-    var dados = sheet.getDataRange().getValues();
-
-    var cabecalho = dados[0];
-
-    
-
-    var idxColunaMaterial = 0;
-
-    for (var c = 0; c < cabecalho.length; c++) {
-
-      var nomeCol = String(cabecalho[c]).trim().toLowerCase();
-
-      if (nomeCol.indexOf("material") !== -1 || nomeCol.indexOf("objeto") !== -1 || nomeCol.indexOf("descricao") !== -1) {
-
-        idxColunaMaterial = c;
-
-        break;
-
-      }
-
-    }
-
-
-
+    var abaCad = ss.getSheetByName(ABA_CATALOGO_ITENS) || obterAbaPorNomeAproximado(ss, ABA_CATALOGO_ITENS);
     var materiais = [];
 
-    for (var i = 1; i < dados.length; i++) {
+    if (abaCad && abaCad.getLastRow() >= 6) {
+      var lastRow = abaCad.getLastRow();
+      var lastCol = Math.min(abaCad.getLastColumn(), 15);
+      var row5 = abaCad.getRange(5, 1, 1, lastCol).getValues()[0];
+      var row6 = abaCad.getRange(6, 1, 1, lastCol).getValues()[0];
 
-      var val = String(dados[i][idxColunaMaterial] || "").trim();
-
-      if (val) {
-
-        materiais.push(val);
-
+      var headerRow = 5;
+      var dataStartRow = 6;
+      var p5 = 0, p6 = 0;
+      for (var hc = 0; hc < lastCol; hc++) {
+        var v5 = String(row5[hc] || "").toUpperCase();
+        var v6 = String(row6[hc] || "").toUpperCase();
+        if (v5.indexOf("OBJETO") !== -1 || v5.indexOf("CLASSE") !== -1 || v5.indexOf("FISCO") !== -1) p5++;
+        if (v6.indexOf("OBJETO") !== -1 || v6.indexOf("CLASSE") !== -1 || v6.indexOf("FISCO") !== -1) p6++;
+      }
+      if (p6 > p5) {
+        headerRow = 6;
+        dataStartRow = 7;
       }
 
+      var cab = headerRow === 6 ? row6 : row5;
+      var colMat = 3; // Coluna C (OBJETO RESUMIDO) por padrão
+      for (var c = 0; c < cab.length; c++) {
+        var nomeCol = String(cab[c] || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        if (nomeCol.indexOf("objeto") !== -1 || nomeCol.indexOf("material") !== -1 || nomeCol.indexOf("descricao") !== -1) {
+          colMat = c + 1;
+          break;
+        }
+      }
+
+      if (lastRow >= dataStartRow) {
+        var valoresCol = abaCad.getRange(dataStartRow, colMat, lastRow - dataStartRow + 1, 1).getValues();
+        for (var i = 0; i < valoresCol.length; i++) {
+          var val = String(valoresCol[i][0] || "").trim();
+          var valUp = val.toUpperCase();
+          if (val && valUp !== "OBJETO RESUMIDO" && valUp !== "OBJETO" && valUp !== "MATERIAL") {
+            materiais.push(val);
+          }
+        }
+      }
+    } else {
+      var sheet = ss.getSheets()[0];
+      if (!sheet || sheet.getLastRow() <= 1) return [];
+      var dados = sheet.getDataRange().getValues();
+      var cabecalho = dados[0];
+      var idxColunaMaterial = 0;
+      for (var c0 = 0; c0 < cabecalho.length; c0++) {
+        var nomeCol0 = String(cabecalho[c0]).trim().toLowerCase();
+        if (nomeCol0.indexOf("material") !== -1 || nomeCol0.indexOf("objeto") !== -1 || nomeCol0.indexOf("descricao") !== -1) {
+          idxColunaMaterial = c0;
+          break;
+        }
+      }
+      for (var i0 = 1; i0 < dados.length; i0++) {
+        var val0 = String(dados[i0][idxColunaMaterial] || "").trim();
+        if (val0) materiais.push(val0);
+      }
     }
-
-
 
     var resultadoFinal = [...new Set(materiais)].sort();
     if (cache && resultadoFinal.length > 0) {
       try {
         var strRes = JSON.stringify(resultadoFinal);
         if (strRes.length < 95000) {
-          cache.put(cacheKey, strRes, 1800);
+          cache.put(cacheKey, strRes, 300);
         } else if (typeof salvarEmCacheChunked_ === 'function') {
-          salvarEmCacheChunked_(cacheKey, resultadoFinal, 1800);
+          salvarEmCacheChunked_(cacheKey, resultadoFinal, 300);
         }
       } catch(ePut) {}
     }
     return resultadoFinal;
-
   } catch (err) {
-
     console.error("Erro em getMateriaisPlanilhaCompras: " + err.message);
-
     return [];
-
   }
-
 }
 
 /**
@@ -12354,6 +12396,7 @@ function avaliarTicketMaterialProvisorio(dadosAvaliacao) {
     } catch(eLogAvProv) {}
 
     invalidarCacheTicketsMateriais_();
+    invalidarCacheCatalogoMateriais_();
     return { sucesso: true, mensagem: acaoMsg + " com sucesso!" };
 
   } catch (err) {
@@ -23422,12 +23465,7 @@ function salvarCadastroMaterialCadItens(dados, usuarioCliente) {
     SpreadsheetApp.flush();
 
     // Invalida caches do catálogo
-    try {
-      _cacheCatalogoClassesMem = null;
-      _cacheMapaClassificacaoConsumo = null;
-      CacheService.getScriptCache().remove("MAPA_CATALOGO_CLASSES_DASH_V4");
-      CacheService.getScriptCache().remove("MAPA_MATERIAIS_CONSUMO_V2");
-    } catch(eCache) {}
+    invalidarCacheCatalogoMateriais_();
 
     // Auditoria
     try {

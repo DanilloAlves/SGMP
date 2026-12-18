@@ -14735,16 +14735,34 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
 
     preencherOpcoes(fonteAtual);
 
-    if (fonteAtual.length === 0) {
-      google.script.run
-        .withSuccessHandler(materiais => {
-          if (Array.isArray(materiais) && materiais.length > 0) {
-            dadosMateriaisGlobais = materiais;
+    // Sincroniza em segundo plano com a base oficial #CAD_ITENS para incluir novos cadastros imediatamente
+    window._seqSyncMatEdicaoLivre = (window._seqSyncMatEdicaoLivre || 0) + 1;
+    const seqSync = window._seqSyncMatEdicaoLivre;
+    google.script.run
+      .withSuccessHandler(materiais => {
+        if (seqSync !== window._seqSyncMatEdicaoLivre) return;
+        if (!Array.isArray(materiais) || materiais.length === 0) return;
+
+        const mudou = !Array.isArray(dadosMateriaisGlobais) ||
+                      dadosMateriaisGlobais.length !== materiais.length ||
+                      materiais.some((m, idx) => m !== dadosMateriaisGlobais[idx]);
+        dadosMateriaisGlobais = materiais;
+        if (mudou) {
+          const modalEl = document.getElementById('modalEdicaoLivre');
+          const aberto = modalEl && modalEl.classList.contains('show');
+          const selAtual = selObj.value || valLimpo;
+          if (aberto) {
             preencherOpcoes(materiais);
+            if (selAtual) {
+              selObj.value = selAtual;
+              if (window.jQuery && $.fn.select2) {
+                $(selObj).val(selAtual).trigger('change.select2');
+              }
+            }
           }
-        })
-        .getMateriaisPlanilhaCompras();
-    }
+        }
+      })
+      .getMateriaisPlanilhaCompras(true);
   }
 
   function aoMudarOmeEdicaoLivre(novaOme) {
@@ -19114,6 +19132,16 @@ function renderizarTimelineEmElemento(dados, ids) {
     google.script.run
       .withSuccessHandler(res => {
         Swal.fire('Sucesso!', res.mensagem, 'success');
+        if (nomeDefinitivo && Array.isArray(dadosMateriaisGlobais)) {
+          const nDefUp = String(nomeDefinitivo).trim().toUpperCase();
+          if (nDefUp && !dadosMateriaisGlobais.some(m => String(m || '').trim().toUpperCase() === nDefUp)) {
+            dadosMateriaisGlobais.push(nDefUp);
+            dadosMateriaisGlobais.sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
+          }
+        }
+        google.script.run.withSuccessHandler(mats => {
+          if (Array.isArray(mats) && mats.length > 0) dadosMateriaisGlobais = mats;
+        }).getMateriaisPlanilhaCompras(true);
         carregarListaTicketsMateriaisPendentes(); // Atualiza a tabela tirando o ticket recém aprovado
         if (typeof verificarNotificacoesTicketsProvisorios === 'function') verificarNotificacoesTicketsProvisorios();
       })
@@ -33300,6 +33328,17 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           timer: 2500,
           showConfirmButton: false
         });
+
+        if (resp.objetoResumido && Array.isArray(dadosMateriaisGlobais)) {
+          const nObjUp = String(resp.objetoResumido).trim().toUpperCase();
+          if (nObjUp && !dadosMateriaisGlobais.some(m => String(m || '').trim().toUpperCase() === nObjUp)) {
+            dadosMateriaisGlobais.push(nObjUp);
+            dadosMateriaisGlobais.sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
+          }
+        }
+        google.script.run.withSuccessHandler(mats => {
+          if (Array.isArray(mats) && mats.length > 0) dadosMateriaisGlobais = mats;
+        }).getMateriaisPlanilhaCompras(true);
 
         if (typeof carregarMateriaisSelectCint === 'function') {
           carregarMateriaisSelectCint();
