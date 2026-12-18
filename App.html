@@ -4697,7 +4697,9 @@
           <div class="row g-3">
             <div class="col-md-6">
               <label class="form-label small fw-bold">Material / Objeto</label>
-              <input type="text" class="form-control form-control-sm" id="edit_objeto" required>
+              <select class="form-select form-select-sm" id="edit_objeto" style="width: 100%;" required>
+                <option value="">Selecione o material do catálogo...</option>
+              </select>
             </div>
             <div class="col-md-3">
               <label class="form-label small fw-bold">Status</label>
@@ -14612,7 +14614,7 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
 
     document.getElementById('edit_item_id').value = reg.item || '';
     document.getElementById('lblItemEdicaoId').innerText = reg.item || '';
-    document.getElementById('edit_objeto').value = reg.objeto || '';
+    popularSelectMaterialEdicaoLivre(reg.objeto || '');
     document.getElementById('edit_status').value = reg.status || 'ECD';
 
     // Preenchimento e padronização da caixa suspensa de OME (Unidade)
@@ -14663,6 +14665,86 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
 
     window.modalEdicaoLivreInstance = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEdicaoLivre'));
     window.modalEdicaoLivreInstance.show();
+  }
+
+  function popularSelectMaterialEdicaoLivre(valorAtual) {
+    const selObj = document.getElementById('edit_objeto');
+    if (!selObj) return;
+
+    const valLimpo = String(valorAtual || '').trim();
+    const valUpper = valLimpo.toUpperCase();
+
+    function preencherOpcoes(listaBruta) {
+      if (window.jQuery && $.fn.select2 && $(selObj).hasClass('select2-hidden-accessible')) {
+        $(selObj).select2('destroy');
+      }
+
+      selObj.innerHTML = '';
+      const optPlaceholder = document.createElement('option');
+      optPlaceholder.value = '';
+      optPlaceholder.textContent = 'Selecione o material do catálogo...';
+      selObj.appendChild(optPlaceholder);
+
+      const mapaUnicos = new Map();
+      (listaBruta || []).forEach(m => {
+        const nome = String(typeof m === 'object' ? (m.nome || m.objeto || '') : (m || '')).trim();
+        if (!nome) return;
+        const k = nome.toUpperCase();
+        if (!mapaUnicos.has(k)) mapaUnicos.set(k, nome);
+      });
+
+      let valorParaSelecionar = '';
+      if (valLimpo) {
+        if (mapaUnicos.has(valUpper)) {
+          valorParaSelecionar = mapaUnicos.get(valUpper);
+        } else {
+          mapaUnicos.set(valUpper, valLimpo);
+          valorParaSelecionar = valLimpo;
+        }
+      }
+
+      const ordenados = Array.from(mapaUnicos.values()).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+      ordenados.forEach(nome => {
+        const opt = document.createElement('option');
+        opt.value = nome;
+        opt.textContent = nome;
+        if (valorParaSelecionar && nome === valorParaSelecionar) {
+          opt.selected = true;
+        }
+        selObj.appendChild(opt);
+      });
+
+      if (valorParaSelecionar) selObj.value = valorParaSelecionar;
+
+      if (window.jQuery && $.fn.select2) {
+        $(selObj).select2({
+          dropdownParent: $('#modalEdicaoLivre'),
+          width: '100%',
+          tags: false,
+          placeholder: 'Pesquise e selecione o material do catálogo...'
+        });
+        if (valorParaSelecionar) {
+          $(selObj).val(valorParaSelecionar).trigger('change.select2');
+        }
+      }
+    }
+
+    const fonteAtual = (typeof dadosMateriaisGlobais !== 'undefined' && Array.isArray(dadosMateriaisGlobais) && dadosMateriaisGlobais.length > 0)
+      ? dadosMateriaisGlobais
+      : (Array.isArray(window._todosMateriaisBase) ? window._todosMateriaisBase : []);
+
+    preencherOpcoes(fonteAtual);
+
+    if (fonteAtual.length === 0) {
+      google.script.run
+        .withSuccessHandler(materiais => {
+          if (Array.isArray(materiais) && materiais.length > 0) {
+            dadosMateriaisGlobais = materiais;
+            preencherOpcoes(materiais);
+          }
+        })
+        .getMateriaisPlanilhaCompras();
+    }
   }
 
   function aoMudarOmeEdicaoLivre(novaOme) {
