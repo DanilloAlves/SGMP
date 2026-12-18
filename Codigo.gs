@@ -785,7 +785,8 @@ function getDadosIniciais(identificadorCliente) {
       listaClasses1: (catDadosIniciais && catDadosIniciais.listaClasses1) ? catDadosIniciais.listaClasses1 : [],
       listaClasses2: (catDadosIniciais && catDadosIniciais.listaClasses2) ? catDadosIniciais.listaClasses2 : [],
       listaClasses3: (catDadosIniciais && catDadosIniciais.listaClasses3) ? catDadosIniciais.listaClasses3 : [],
-      mapaCatalogo: (catDadosIniciais && catDadosIniciais.mapa) ? catDadosIniciais.mapa : {}
+      mapaCatalogo: (catDadosIniciais && catDadosIniciais.mapa) ? catDadosIniciais.mapa : {},
+      hierarquiaClasses: (catDadosIniciais && catDadosIniciais.hierarquiaClasses) ? catDadosIniciais.hierarquiaClasses : null
     };
 
   } catch (err) {
@@ -22388,13 +22389,13 @@ function ehTextoTituloClasse_(texto) {
 }
 
 function obterMapaCatalogoClasses_(forcar) {
-  if (!forcar && _cacheCatalogoClassesMem && Object.keys(_cacheCatalogoClassesMem.mapa || {}).length > 0) {
+  if (!forcar && _cacheCatalogoClassesMem && Object.keys(_cacheCatalogoClassesMem.mapa || {}).length > 0 && _cacheCatalogoClassesMem.hierarquiaClasses) {
     return _cacheCatalogoClassesMem;
   }
 
   if (!forcar) {
-    var cached = lerDeCacheChunked_("MAPA_CATALOGO_CLASSES_DASH_V5");
-    if (cached && cached.mapa) {
+    var cached = lerDeCacheChunked_("MAPA_CATALOGO_CLASSES_DASH_V6");
+    if (cached && cached.mapa && cached.hierarquiaClasses) {
       _cacheCatalogoClassesMem = cached;
       return cached;
     }
@@ -22403,7 +22404,13 @@ function obterMapaCatalogoClasses_(forcar) {
   var ss = abrirPlanilhaSegura_(ID_PLANILHA_COMPRAS);
   var abaCad = ss.getSheetByName(ABA_CATALOGO_ITENS) || obterAbaPorNomeAproximado(ss, ABA_CATALOGO_ITENS);
   if (!abaCad || abaCad.getLastRow() < 6) {
-    var resVazio = { mapa: {}, listaClasses1: [], listaClasses2: [], listaClasses3: [] };
+    var resVazio = {
+      mapa: {},
+      listaClasses1: [],
+      listaClasses2: [],
+      listaClasses3: [],
+      hierarquiaClasses: { classes1: [], c1ParaC2: {}, c1c2ParaC3: {}, c2ParaC3: {}, classes3: [] }
+    };
     _cacheCatalogoClassesMem = resVazio;
     return resVazio;
   }
@@ -22444,23 +22451,80 @@ function obterMapaCatalogoClasses_(forcar) {
   var setCl2 = {};
   var setCl3 = {};
 
+  // Estruturas da hierarquia condicional fiel ao #CAD_ITENS
+  var setHierC1 = {};
+  var mapC1ParaC2 = {};
+  var mapC1C2ParaC3 = {};
+  var mapC2ParaC3 = {};
+  var setHierC3 = {};
+
+  function addHierC1_(v) {
+    var s = String(v || "").trim().toUpperCase();
+    if (s && !ehTextoTituloClasse_(s)) setHierC1[s] = true;
+    return s;
+  }
+  function addHierC1C2_(c1v, c2v) {
+    var s1 = addHierC1_(c1v);
+    var s2 = String(c2v || "").trim().toUpperCase();
+    if (!s1 || !s2 || ehTextoTituloClasse_(s1) || ehTextoTituloClasse_(s2)) return;
+    if (!mapC1ParaC2[s1]) mapC1ParaC2[s1] = {};
+    mapC1ParaC2[s1][s2] = true;
+  }
+  function addHierC1C2C3_(c1v, c2v, c3v) {
+    var s1 = String(c1v || "").trim().toUpperCase();
+    var s2 = String(c2v || "").trim().toUpperCase();
+    var s3 = String(c3v || "").trim().toUpperCase();
+    if (!s3 || ehTextoTituloClasse_(s3)) return;
+    setHierC3[s3] = true;
+    if (s1 && s2 && !ehTextoTituloClasse_(s1) && !ehTextoTituloClasse_(s2)) {
+      addHierC1C2_(s1, s2);
+      var k12 = s1 + "|||" + s2;
+      if (!mapC1C2ParaC3[k12]) mapC1C2ParaC3[k12] = {};
+      mapC1C2ParaC3[k12][s3] = true;
+    }
+    if (s2 && !ehTextoTituloClasse_(s2)) {
+      if (!mapC2ParaC3[s2]) mapC2ParaC3[s2] = {};
+      mapC2ParaC3[s2][s3] = true;
+    }
+  }
+
+  // Guarda pares brutos por índice de linha para cruzar com DataValidation por linha
+  var paresBrutosLinhas = [];
+
   for (var i = 0; i < matriz.length; i++) {
     var row = matriz[i];
     var nomeItem = String(row[colMat - 1] || "").trim();
-    if (!nomeItem) continue;
+    if (!nomeItem) {
+      paresBrutosLinhas.push(null);
+      continue;
+    }
 
     var nomeItemUpper = nomeItem.toUpperCase();
-    if (ehTextoTituloClasse_(nomeItemUpper)) continue;
+    if (ehTextoTituloClasse_(nomeItemUpper)) {
+      paresBrutosLinhas.push(null);
+      continue;
+    }
 
-    var cl1 = String(row[colCl1 - 1] || "").trim().toUpperCase();
-    var cl2 = String(row[colCl2 - 1] || "").trim().toUpperCase();
-    var cl3 = String(row[colCl3 - 1] || "").trim().toUpperCase();
+    var cl1Raw = String(row[colCl1 - 1] || "").trim().toUpperCase();
+    var cl2Raw = String(row[colCl2 - 1] || "").trim().toUpperCase();
+    var cl3Raw = String(row[colCl3 - 1] || "").trim().toUpperCase();
 
-    if (ehTextoTituloClasse_(cl1)) cl1 = "";
-    if (ehTextoTituloClasse_(cl2)) cl2 = "";
-    if (ehTextoTituloClasse_(cl3)) cl3 = "";
+    if (ehTextoTituloClasse_(cl1Raw)) cl1Raw = "";
+    if (ehTextoTituloClasse_(cl2Raw)) cl2Raw = "";
+    if (ehTextoTituloClasse_(cl3Raw)) cl3Raw = "";
 
-    // Se Classe 2 estiver em branco mas Classe 3 tiver valor, adota Classe 3 como categoria
+    paresBrutosLinhas.push({ c1: cl1Raw, c2: cl2Raw, c3: cl3Raw });
+
+    // Registra combinações reais (sem misturar C2 e C3)
+    if (cl1Raw) addHierC1_(cl1Raw);
+    if (cl1Raw && cl2Raw) addHierC1C2_(cl1Raw, cl2Raw);
+    if (cl1Raw && cl2Raw && cl3Raw) addHierC1C2C3_(cl1Raw, cl2Raw, cl3Raw);
+
+    var cl1 = cl1Raw;
+    var cl2 = cl2Raw;
+    var cl3 = cl3Raw;
+
+    // Se Classe 2 estiver em branco mas Classe 3 tiver valor, adota Classe 3 como categoria (compatibilidade Dashboard)
     if (!cl2 && cl3) {
       cl2 = cl3;
     } else if (cl3 === "VIATURA ATV FIM" && cl2 !== "VIATURA ATV FIM") {
@@ -22486,18 +22550,212 @@ function obterMapaCatalogoClasses_(forcar) {
     }
   }
 
+  // FONTE 2: Lê regras de validação condicional diretamente das células de #CAD_ITENS (quando dinâmicas por linha)
+  try {
+    if (colCl2 === colCl1 + 1 && colCl3 === colCl2 + 1) {
+      var dvs = abaCad.getRange(6, colCl1, numLinhas, 3).getDataValidations();
+      var amostraC2PorC1 = {};
+      var assinaturaRangesC2 = {};
+      var amostraC3PorC1C2 = {};
+      var assinaturaRangesC3 = {};
+
+      function assinaturaRegraDv_(dv) {
+        if (!dv) return null;
+        var ct = dv.getCriteriaType();
+        var cv = dv.getCriteriaValues();
+        if (ct === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE && cv && cv[0]) {
+          var rng = cv[0];
+          return { tipo: "RANGE", chave: rng.getSheet().getName() + "!" + rng.getA1Notation(), range: rng };
+        }
+        if (ct === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST && cv && Array.isArray(cv[0])) {
+          return { tipo: "LIST", chave: cv[0].join("|"), lista: cv[0] };
+        }
+        return null;
+      }
+
+      // Captura lista oficial de Classe 1 da validação da primeira célula válida
+      for (var d0 = 0; d0 < dvs.length; d0++) {
+        var infoC1 = assinaturaRegraDv_(dvs[d0][0]);
+        if (infoC1) {
+          var valsC1 = infoC1.tipo === "LIST" ? infoC1.lista : infoC1.range.getValues().reduce(function(acc, r) { return acc.concat(r); }, []);
+          valsC1.forEach(function(v) { addHierC1_(v); });
+          break;
+        }
+      }
+
+      for (var d = 0; d < dvs.length; d++) {
+        var par = paresBrutosLinhas[d];
+        if (!par) continue;
+        if (par.c1 && !amostraC2PorC1[par.c1]) {
+          var infoC2 = assinaturaRegraDv_(dvs[d][1]);
+          if (infoC2) {
+            amostraC2PorC1[par.c1] = infoC2;
+            assinaturaRangesC2[infoC2.chave] = true;
+          }
+        }
+        if (par.c1 && par.c2) {
+          var k12dv = par.c1 + "|||" + par.c2;
+          if (!amostraC3PorC1C2[k12dv]) {
+            var infoC3 = assinaturaRegraDv_(dvs[d][2]);
+            if (infoC3) {
+              amostraC3PorC1C2[k12dv] = infoC3;
+              assinaturaRangesC3[infoC3.chave] = true;
+            }
+          }
+        }
+      }
+
+      // Só incorpora a validação por linha se houver ranges distintos (isto é, validação condicional real e não lista estática única)
+      if (Object.keys(assinaturaRangesC2).length > 1) {
+        for (var kC1 in amostraC2PorC1) {
+          var rInfo2 = amostraC2PorC1[kC1];
+          var vals2 = rInfo2.tipo === "LIST" ? rInfo2.lista : rInfo2.range.getValues().reduce(function(acc, r) { return acc.concat(r); }, []);
+          vals2.forEach(function(v) { addHierC1C2_(kC1, v); });
+        }
+      }
+      if (Object.keys(assinaturaRangesC3).length > 1) {
+        for (var kC12 in amostraC3PorC1C2) {
+          var partes12 = kC12.split("|||");
+          var rInfo3 = amostraC3PorC1C2[kC12];
+          var vals3 = rInfo3.tipo === "LIST" ? rInfo3.lista : rInfo3.range.getValues().reduce(function(acc, r) { return acc.concat(r); }, []);
+          vals3.forEach(function(v) { addHierC1C2C3_(partes12[0], partes12[1], v); });
+        }
+      }
+    }
+  } catch (eDv) {
+    console.warn("Aviso ao inspecionar validações de #CAD_ITENS: " + eDv.message);
+  }
+
+  // FONTE 3: Inspeciona abas auxiliares da planilha de compras (tabela relacional Classe 1/2/3 ou matriz INDIRECT)
+  try {
+    var todasAbas = ss.getSheets();
+    var nomeAbaCad = abaCad.getName();
+    var chavesC1Conhecidas = Object.keys(setHierC1);
+    var chavesC2Conhecidas = {};
+    for (var kc1 in mapC1ParaC2) {
+      for (var kc2 in mapC1ParaC2[kc1]) {
+        if (!chavesC2Conhecidas[kc2]) chavesC2Conhecidas[kc2] = [];
+        chavesC2Conhecidas[kc2].push(kc1);
+      }
+    }
+
+    for (var sIdx = 0; sIdx < todasAbas.length; sIdx++) {
+      var sh = todasAbas[sIdx];
+      if (sh.getName() === nomeAbaCad) continue;
+      var lr = sh.getLastRow();
+      var lc = sh.getLastColumn();
+      if (lr < 2 || lc < 2 || lr > 2000 || lc > 60) continue;
+
+      var topRows = sh.getRange(1, 1, Math.min(lr, 5), lc).getValues();
+      var achouTabelaRelacional = false;
+
+      // Padrão A: Tabela com colunas "CLASSE 1", "CLASSE 2", "CLASSE 3"
+      for (var hr = 0; hr < topRows.length; hr++) {
+        var iC1 = -1, iC2 = -1, iC3 = -1;
+        for (var hc = 0; hc < topRows[hr].length; hc++) {
+          var hTxt = String(topRows[hr][hc] || "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          if (hTxt === "CLASSE 1" || hTxt === "CLASSE1") iC1 = hc;
+          else if (hTxt === "CLASSE 2" || hTxt === "CLASSE2") iC2 = hc;
+          else if (hTxt === "CLASSE 3" || hTxt === "CLASSE3") iC3 = hc;
+        }
+        if (iC1 !== -1 && iC2 !== -1 && iC3 !== -1) {
+          var dadosRel = sh.getRange(hr + 2, 1, lr - (hr + 1), lc).getValues();
+          for (var rr = 0; rr < dadosRel.length; rr++) {
+            var rc1 = String(dadosRel[rr][iC1] || "").trim().toUpperCase();
+            var rc2 = String(dadosRel[rr][iC2] || "").trim().toUpperCase();
+            var rc3 = String(dadosRel[rr][iC3] || "").trim().toUpperCase();
+            if (rc1 && rc2) addHierC1C2_(rc1, rc2);
+            if (rc1 && rc2 && rc3) addHierC1C2C3_(rc1, rc2, rc3);
+          }
+          achouTabelaRelacional = true;
+          break;
+        }
+      }
+
+      // Padrão B: Matriz por colunas (cabeçalhos são nomes de Classe 1 ou Classe 2)
+      if (!achouTabelaRelacional && lr <= 300) {
+        var colsMatchC1 = [];
+        var colsMatchC2 = [];
+        var linhaCabMatriz = -1;
+        for (var mr = 0; mr < Math.min(topRows.length, 3); mr++) {
+          var m1 = [], m2 = [];
+          for (var mc = 0; mc < topRows[mr].length; mc++) {
+            var valHead = String(topRows[mr][mc] || "").trim().toUpperCase();
+            if (!valHead) continue;
+            if (chavesC1Conhecidas.indexOf(valHead) !== -1) m1.push({ col: mc, c1: valHead });
+            else if (chavesC2Conhecidas[valHead]) m2.push({ col: mc, c2: valHead, pais: chavesC2Conhecidas[valHead] });
+          }
+          if (m1.length >= 2 || m2.length >= 2) {
+            colsMatchC1 = m1;
+            colsMatchC2 = m2;
+            linhaCabMatriz = mr;
+            break;
+          }
+        }
+        if (linhaCabMatriz !== -1 && lr > linhaCabMatriz + 1) {
+          var dadosMat = sh.getRange(linhaCabMatriz + 2, 1, lr - (linhaCabMatriz + 1), lc).getValues();
+          colsMatchC1.forEach(function(mc1) {
+            for (var r1 = 0; r1 < dadosMat.length; r1++) {
+              var v2 = String(dadosMat[r1][mc1.col] || "").trim().toUpperCase();
+              if (v2) addHierC1C2_(mc1.c1, v2);
+            }
+          });
+          colsMatchC2.forEach(function(mc2) {
+            for (var r2 = 0; r2 < dadosMat.length; r2++) {
+              var v3 = String(dadosMat[r2][mc2.col] || "").trim().toUpperCase();
+              if (v3) {
+                mc2.pais.forEach(function(paiC1) {
+                  addHierC1C2C3_(paiC1, mc2.c2, v3);
+                });
+              }
+            }
+          });
+        }
+      }
+    }
+  } catch (eAux) {
+    console.warn("Aviso ao ler abas auxiliares de classes: " + eAux.message);
+  }
+
+  function ordenarMapaSets_(objSets) {
+    var out = {};
+    for (var k in objSets) {
+      out[k] = Object.keys(objSets[k]).sort();
+    }
+    return out;
+  }
+
+  var hierarquiaClasses = {
+    classes1: Object.keys(setHierC1).filter(function(x) { return !ehTextoTituloClasse_(x); }).sort(),
+    c1ParaC2: ordenarMapaSets_(mapC1ParaC2),
+    c1c2ParaC3: ordenarMapaSets_(mapC1C2ParaC3),
+    c2ParaC3: ordenarMapaSets_(mapC2ParaC3),
+    classes3: Object.keys(setHierC3).filter(function(x) { return !ehTextoTituloClasse_(x); }).sort()
+  };
+
   var resultado = {
     mapa: mapa,
     listaClasses1: Object.keys(setCl1).filter(function(x) { return !ehTextoTituloClasse_(x); }).sort(),
     listaClasses2: Object.keys(setCl2).filter(function(x) { return !ehTextoTituloClasse_(x); }).sort(),
-    listaClasses3: Object.keys(setCl3).filter(function(x) { return !ehTextoTituloClasse_(x); }).sort()
+    listaClasses3: Object.keys(setCl3).filter(function(x) { return !ehTextoTituloClasse_(x); }).sort(),
+    hierarquiaClasses: hierarquiaClasses
   };
 
   _cacheCatalogoClassesMem = resultado;
 
-  salvarEmCacheChunked_("MAPA_CATALOGO_CLASSES_DASH_V5", resultado, 7200);
+  salvarEmCacheChunked_("MAPA_CATALOGO_CLASSES_DASH_V6", resultado, 7200);
 
   return resultado;
+}
+
+function getHierarquiaClassesCadItens(forcar) {
+  try {
+    var cat = obterMapaCatalogoClasses_(!!forcar);
+    return (cat && cat.hierarquiaClasses) ? cat.hierarquiaClasses : { classes1: [], c1ParaC2: {}, c1c2ParaC3: {}, c2ParaC3: {}, classes3: [] };
+  } catch (err) {
+    console.error("Erro em getHierarquiaClassesCadItens: " + err.message);
+    return { classes1: [], c1ParaC2: {}, c1c2ParaC3: {}, c2ParaC3: {}, classes3: [] };
+  }
 }
 
 /**
@@ -23029,6 +23287,7 @@ function obterDadosGerenciamentoCadItens(usuarioCliente) {
     var materiais = [];
     var setsClasses = { classe1: {}, classe2: {}, classe3: {} };
     var mapaClasses1Para2 = {};
+    var mapaClasses12Para3 = {};
 
     var padraoC1 = ["OPERACIONAL", "ADMINISTRATIVO", "SERVIÇO"];
     padraoC1.forEach(function(c) { setsClasses.classe1[c] = true; });
@@ -23061,6 +23320,7 @@ function obterDadosGerenciamentoCadItens(usuarioCliente) {
         var valoresCampos = {};
         var c1Linha = "";
         var c2Linha = "";
+        var c3Linha = "";
         for (var k = 0; k < colunas.length; k++) {
           var colInfo = colunas[k];
           var rawVal = rData[colInfo.colIndex - 1];
@@ -23070,23 +23330,31 @@ function obterDadosGerenciamentoCadItens(usuarioCliente) {
             var c1Val = valoresCampos[colInfo.nome];
             if (c1Val) {
               setsClasses.classe1[c1Val] = true;
-              c1Linha = c1Val;
+              c1Linha = c1Val.toUpperCase();
             }
           } else if (colInfo.nomeNorm.includes("CLASSE 2")) {
             var c2Val = valoresCampos[colInfo.nome];
             if (c2Val) {
               setsClasses.classe2[c2Val] = true;
-              c2Linha = c2Val;
+              c2Linha = c2Val.toUpperCase();
             }
           } else if (colInfo.nomeNorm.includes("CLASSE 3")) {
             var c3Val = valoresCampos[colInfo.nome];
-            if (c3Val) setsClasses.classe3[c3Val] = true;
+            if (c3Val) {
+              setsClasses.classe3[c3Val] = true;
+              c3Linha = c3Val.toUpperCase();
+            }
           }
         }
 
         if (c1Linha && c2Linha) {
           if (!mapaClasses1Para2[c1Linha]) mapaClasses1Para2[c1Linha] = {};
           mapaClasses1Para2[c1Linha][c2Linha] = true;
+          if (c3Linha) {
+            var k12Linha = c1Linha + "|||" + c2Linha;
+            if (!mapaClasses12Para3[k12Linha]) mapaClasses12Para3[k12Linha] = {};
+            mapaClasses12Para3[k12Linha][c3Linha] = true;
+          }
         }
 
         materiais.push({
@@ -23120,6 +23388,13 @@ function obterDadosGerenciamentoCadItens(usuarioCliente) {
         var res = {};
         for (var c1 in mapaClasses1Para2) {
           res[c1] = Object.keys(mapaClasses1Para2[c1]).sort();
+        }
+        return res;
+      })(),
+      mapaClasses12Para3: (function() {
+        var res = {};
+        for (var k12 in mapaClasses12Para3) {
+          res[k12] = Object.keys(mapaClasses12Para3[k12]).sort();
         }
         return res;
       })()

@@ -5079,7 +5079,7 @@
                   </div>
                   <div class="col-md-4 mt-2">
                     <label class="form-label small fw-bold mb-1"><i class="fa-solid fa-tags text-primary me-1"></i>Classe 2:</label>
-                    <select id="cadItens_inputClasse2" class="form-select form-select-sm fw-semibold" onchange="verificarAdicionarNovaClasseCadItens(this, 2);">
+                    <select id="cadItens_inputClasse2" class="form-select form-select-sm fw-semibold" onchange="verificarAdicionarNovaClasseCadItens(this, 2); aoMudarClasse2CadItens();">
                       <option value="">Selecione a Classe 2...</option>
                     </select>
                   </div>
@@ -6182,6 +6182,10 @@
 
     google.script.run
       .withSuccessHandler(dados => {
+        if (dados) {
+          if (dados.hierarquiaClasses) window._hierarquiaClassesCadItens = dados.hierarquiaClasses;
+          if (dados.mapaCatalogo) window._mapaCatalogoClassesBase = dados.mapaCatalogo;
+        }
         configurarCampoOmeArvore(dados.unidades);
         configurarVisaoPorPerfil(dados.unidades);
         inicializarSistema(dados);
@@ -14025,6 +14029,7 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
         window._listaClasses1Base = dados.listaClasses1 || [];
         window._listaClasses2Base = dados.listaClasses2 || [];
         window._mapaCatalogoClassesBase = dados.mapaCatalogo || {};
+        if (dados.hierarquiaClasses) window._hierarquiaClassesCadItens = dados.hierarquiaClasses;
 
         const selC1 = document.getElementById('filtroBaseClasse1');
         if (selC1) {
@@ -18397,64 +18402,201 @@ function renderizarTimelineEmElemento(dados, ids) {
   // Abre o modal para criar um material provisório
   // Abre o modal para criar um material provisório
   // Abre o modal para criar um material provisório
+  // Helper compartilhado para validação condicional em cascata (Classe 1 -> Classe 2 -> Classe 3) herdada de #CAD_ITENS
+  function obterHierarquiaClassesLocal() {
+    const padraoC1ParaC2 = {
+      "OPERACIONAL": ["APOIO OPERACIONAL", "EPI", "MATERIAL OPERACIONAL", "TREINAMENTO", "VIATURA ATV FIM"],
+      "ADMINISTRATIVO": ["BENS MATERIAIS", "VIATURA ATV MEIO"],
+      "SERVIÇO": ["COMPANHIAS", "LOCAÇÃO", "MANUTENÇÃO DE BENS", "OBRAS E ENGENHARIA", "SAÚDE", "SERVIÇO DE TIC"]
+    };
+
+    const hServer = window._hierarquiaClassesCadItens;
+    if (hServer && hServer.classes1 && hServer.classes1.length > 0 && hServer.c1ParaC2 && Object.keys(hServer.c1ParaC2).length > 0) {
+      return hServer;
+    }
+
+    // Fallback dinâmico a partir de _mapaCatalogoClassesBase (se já carregado)
+    const setC1 = new Set(["ADMINISTRATIVO", "OPERACIONAL", "SERVIÇO"]);
+    const map12 = {};
+    const map123 = {};
+    const map23 = {};
+    const setC3 = new Set();
+
+    Object.keys(padraoC1ParaC2).forEach(k1 => {
+      map12[k1] = new Set(padraoC1ParaC2[k1]);
+    });
+
+    const mapaCat = window._mapaCatalogoClassesBase || {};
+    for (const k in mapaCat) {
+      if (k.startsWith('_CLEAN_')) continue;
+      const it = mapaCat[k];
+      if (!it) continue;
+      const c1 = String(it.classe1 || '').trim().toUpperCase();
+      const c2 = String(it.classe2 || '').trim().toUpperCase();
+      const c3 = String(it.classe3 || '').trim().toUpperCase();
+      if (c1 && c1 !== 'OUTROS') setC1.add(c1);
+      if (c1 && c2 && c1 !== 'OUTROS' && c2 !== 'OUTROS') {
+        if (!map12[c1]) map12[c1] = new Set();
+        map12[c1].add(c2);
+        if (c3 && c3 !== 'OUTROS') {
+          const k12 = c1 + '|||' + c2;
+          if (!map123[k12]) map123[k12] = new Set();
+          map123[k12].add(c3);
+        }
+      }
+      if (c2 && c3 && c2 !== 'OUTROS' && c3 !== 'OUTROS') {
+        if (!map23[c2]) map23[c2] = new Set();
+        map23[c2].add(c3);
+        setC3.add(c3);
+      }
+    }
+
+    const toSortedObj = (m) => {
+      const out = {};
+      Object.keys(m).forEach(k => { out[k] = Array.from(m[k]).sort((a, b) => a.localeCompare(b, 'pt-BR')); });
+      return out;
+    };
+
+    return {
+      classes1: Array.from(setC1).sort((a, b) => a.localeCompare(b, 'pt-BR')),
+      c1ParaC2: toSortedObj(map12),
+      c1c2ParaC3: toSortedObj(map123),
+      c2ParaC3: toSortedObj(map23),
+      classes3: Array.from(setC3).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    };
+  }
+
+  function configurarSelectsClassesCondicionais(selC1, selC2, selC3, c1Inicial, c2Inicial, c3Inicial) {
+    if (!selC1 || !selC2 || !selC3) return null;
+
+    const esc = (s) => (typeof escapeHtmlProvisorio === 'function')
+      ? escapeHtmlProvisorio(s)
+      : String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+
+    let hier = obterHierarquiaClassesLocal();
+
+    function popularC1(valSelecionar) {
+      const lista1 = (hier.classes1 && hier.classes1.length > 0) ? hier.classes1 : ["ADMINISTRATIVO", "OPERACIONAL", "SERVIÇO"];
+      const alvo = String(valSelecionar || '').trim().toUpperCase();
+      let html = '<option value="" disabled ' + (!alvo ? 'selected' : '') + '>Selecione...</option>';
+      const opcoes = lista1.slice();
+      if (alvo && !opcoes.includes(alvo)) opcoes.push(alvo);
+      opcoes.forEach(opt => {
+        html += `<option value="${esc(opt)}" ${opt === alvo ? 'selected' : ''}>${esc(opt)}</option>`;
+      });
+      selC1.innerHTML = html;
+      if (alvo) selC1.value = alvo;
+    }
+
+    function popularC2(valC1, valSelecionarC2) {
+      const c1 = String(valC1 || '').trim().toUpperCase();
+      const alvo2 = String(valSelecionarC2 || '').trim().toUpperCase();
+
+      if (!c1) {
+        selC2.innerHTML = '<option value="" disabled selected>Selecione a Classe 1 primeiro...</option>';
+        selC2.disabled = true;
+        popularC3('', '', '');
+        return;
+      }
+
+      const lista2 = (hier.c1ParaC2 && hier.c1ParaC2[c1] && hier.c1ParaC2[c1].length > 0)
+        ? hier.c1ParaC2[c1].slice()
+        : [];
+      const alvoValido = (alvo2 && lista2.includes(alvo2)) ? alvo2 : '';
+      const autoSel = (!alvoValido && lista2.length === 1) ? lista2[0] : alvoValido;
+
+      let html = '<option value="" disabled ' + (!autoSel ? 'selected' : '') + '>' + (lista2.length > 0 ? 'Selecione...' : 'Sem opções para esta Classe 1') + '</option>';
+      lista2.forEach(opt => {
+        html += `<option value="${esc(opt)}" ${opt === autoSel ? 'selected' : ''}>${esc(opt)}</option>`;
+      });
+      selC2.innerHTML = html;
+      selC2.disabled = lista2.length === 0;
+      if (autoSel) selC2.value = autoSel;
+
+      popularC3(c1, autoSel, autoSel === alvo2 ? c3Inicial : '');
+    }
+
+    function popularC3(valC1, valC2, valSelecionarC3) {
+      const c1 = String(valC1 || '').trim().toUpperCase();
+      const c2 = String(valC2 || '').trim().toUpperCase();
+      const alvo3 = String(valSelecionarC3 || '').trim().toUpperCase();
+
+      if (!c1 || !c2) {
+        selC3.innerHTML = '<option value="" disabled selected>Selecione a Classe 2 primeiro...</option>';
+        selC3.disabled = true;
+        return;
+      }
+
+      const chave12 = c1 + '|||' + c2;
+      let lista3 = [];
+      if (hier.c1c2ParaC3 && hier.c1c2ParaC3[chave12] && hier.c1c2ParaC3[chave12].length > 0) {
+        lista3 = hier.c1c2ParaC3[chave12].slice();
+      } else if (hier.c2ParaC3 && hier.c2ParaC3[c2] && hier.c2ParaC3[c2].length > 0) {
+        lista3 = hier.c2ParaC3[c2].slice();
+      } else if (hier.classes3 && hier.classes3.length > 0) {
+        lista3 = hier.classes3.slice();
+      }
+
+      const alvoValido = (alvo3 && lista3.includes(alvo3)) ? alvo3 : '';
+      const autoSel = (!alvoValido && lista3.length === 1) ? lista3[0] : alvoValido;
+
+      let html = '<option value="" disabled ' + (!autoSel ? 'selected' : '') + '>' + (lista3.length > 0 ? 'Selecione...' : 'Sem opções para esta combinação') + '</option>';
+      lista3.forEach(opt => {
+        html += `<option value="${esc(opt)}" ${opt === autoSel ? 'selected' : ''}>${esc(opt)}</option>`;
+      });
+      selC3.innerHTML = html;
+      selC3.disabled = lista3.length === 0;
+      if (autoSel) selC3.value = autoSel;
+    }
+
+    function aplicarValores(v1, v2, v3) {
+      const c1 = String(v1 || '').trim().toUpperCase();
+      const c2 = String(v2 || '').trim().toUpperCase();
+      const c3 = String(v3 || '').trim().toUpperCase();
+      popularC1(c1);
+      if (c1) {
+        popularC2(c1, c2);
+        if (selC2.value && c3) {
+          popularC3(c1, selC2.value, c3);
+        }
+      } else {
+        popularC2('', '');
+      }
+    }
+
+    selC1.addEventListener('change', () => {
+      popularC2(selC1.value, '');
+    });
+
+    selC2.addEventListener('change', () => {
+      popularC3(selC1.value, selC2.value, '');
+    });
+
+    aplicarValores(c1Inicial, c2Inicial, c3Inicial);
+
+    // Se a hierarquia oficial de #CAD_ITENS ainda não foi carregada do servidor, busca agora e atualiza mantendo a seleção
+    if (!window._hierarquiaClassesCadItens || !window._hierarquiaClassesCadItens.c1c2ParaC3 || Object.keys(window._hierarquiaClassesCadItens.c1c2ParaC3).length === 0) {
+      google.script.run
+        .withSuccessHandler(hRemota => {
+          if (hRemota && hRemota.classes1 && hRemota.classes1.length > 0) {
+            window._hierarquiaClassesCadItens = hRemota;
+            hier = hRemota;
+            if (document.body.contains(selC1)) {
+              aplicarValores(selC1.value || c1Inicial, selC2.value || c2Inicial, selC3.value || c3Inicial);
+            }
+          }
+        })
+        .getHierarquiaClassesCadItens(false);
+    }
+
+    return { aplicarValores };
+  }
+
   function abrirModalCriarMaterialProvisorio() {
-    const optC1 = `
-      <option value="" disabled selected>Selecione...</option>
-      <option value="OPERACIONAL">OPERACIONAL</option>
-      <option value="ADMINISTRATIVO">ADMINISTRATIVO</option>
-      <option value="SERVIÇO">SERVIÇO</option>
-    `;
-
-    const optC3 = `
-      <option value="" disabled selected>Selecione...</option>
-      <option value="ALIMENTAÇÃO">ALIMENTAÇÃO</option>
-      <option value="AMBULÂNCIA">AMBULÂNCIA</option>
-      <option value="ANIMAIS">ANIMAIS</option>
-      <option value="APH">APH</option>
-      <option value="AUTOMÓVEL">AUTOMÓVEL</option>
-      <option value="BÉLICO">BÉLICO</option>
-      <option value="BENS IMÓVEIS">BENS IMÓVEIS</option>
-      <option value="BENS MÓVEIS">BENS MÓVEIS</option>
-      <option value="CAMINHÃO">CAMINHÃO</option>
-      <option value="CAMINHONETE">CAMINHONETE</option>
-      <option value="CONSTRUÇÃO">CONSTRUÇÃO</option>
-      <option value="CONSUMO">CONSUMO</option>
-      <option value="CORRESPONDÊNCIA">CORRESPONDÊNCIA</option>
-      <option value="DESSEDENTAÇÃO">DESSEDENTAÇÃO</option>
-      <option value="EFETIVO">EFETIVO</option>
-      <option value="ELETRODOMÉSTICO">ELETRODOMÉSTICO</option>
-      <option value="ELETROELETRÔNICO">ELETROELETRÔNICO</option>
-      <option value="FORNECIMENTO">FORNECIMENTO</option>
-      <option value="INCÊNDIO FLORESTAL">INCÊNDIO FLORESTAL</option>
-      <option value="INCÊNDIO URBANO">INCÊNDIO URBANO</option>
-      <option value="LIMPEZA">LIMPEZA</option>
-      <option value="MATERIAL DE EXPEDIENTE">MATERIAL DE EXPEDIENTE</option>
-      <option value="MATERIAL DE LIMPEZA">MATERIAL DE LIMPEZA</option>
-      <option value="MATERIAL DE TIC">MATERIAL DE TIC</option>
-      <option value="MERGULHO">MERGULHO</option>
-      <option value="MICRO-ÔNIBUS">MICRO-ÔNIBUS</option>
-      <option value="MOBILIÁRIO">MOBILIÁRIO</option>
-      <option value="MULTIMISSÕES">MULTIMISSÕES</option>
-      <option value="OBRAS E CONSTRUÇÃO">OBRAS E CONSTRUÇÃO</option>
-      <option value="ODONTO">ODONTO</option>
-      <option value="ÔNIBUS">ÔNIBUS</option>
-      <option value="PRODUTOS PERIGOSOS">PRODUTOS PERIGOSOS</option>
-      <option value="REPAROS">REPAROS</option>
-      <option value="SALV. ALTURA">SALV. ALTURA</option>
-      <option value="SALV. AQUÁTICO">SALV. AQUÁTICO</option>
-      <option value="SALV. TERRESTRE">SALV. TERRESTRE</option>
-      <option value="SERVIÇO">SERVIÇO</option>
-      <option value="TECNOLOGIAS DIVERSAS">TECNOLOGIAS DIVERSAS</option>
-      <option value="TPEI">TPEI</option>
-      <option value="TREINAMENTO">TREINAMENTO</option>
-      <option value="UNIFORME">UNIFORME</option>
-      <option value="USO NO SERVIÇO">USO NO SERVIÇO</option>
-    `;
-
     Swal.fire({
       title: 'Cadastrar Novo Material (Provisório)',
       html: `
-        <div class="text-start">
+        <div class="text-start" style="overflow-x: hidden;">
           <p class="small text-muted mb-3">Se você não encontrou o material na lista oficial, informe a nova descrição e sua respectiva classificação. Ele poderá ser usado imediatamente na entrada, passando por validação posterior da DLOG/Admin.</p>
           
           <div class="mb-3">
@@ -18462,25 +18604,29 @@ function renderizarTimelineEmElemento(dados, ids) {
             <input type="text" id="swalNovoNomeMaterial" class="form-control text-uppercase" placeholder="EX: BOTA TÁTICA EM COURO...">
           </div>
 
-          <div class="row g-2 mb-2">
-            <div class="col-md-4">
+          <div class="row g-2 mb-2 mx-0">
+            <div class="col-md-4 px-1">
               <label class="form-label small fw-bold mb-1">Classe 1:</label>
-              <select id="swalClasse1" class="form-select form-select-sm">${optC1}</select>
+              <select id="swalClasse1" class="form-select form-select-sm">
+                <option value="" disabled selected>Selecione...</option>
+              </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 px-1">
               <label class="form-label small fw-bold mb-1">Classe 2:</label>
-              <select id="swalClasse2" class="form-select form-select-sm">
+              <select id="swalClasse2" class="form-select form-select-sm" disabled>
                 <option value="" disabled selected>Selecione a Classe 1 primeiro...</option>
               </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 px-1">
               <label class="form-label small fw-bold mb-1">Classe 3:</label>
-              <select id="swalClasse3" class="form-select form-select-sm">${optC3}</select>
+              <select id="swalClasse3" class="form-select form-select-sm" disabled>
+                <option value="" disabled selected>Selecione a Classe 2 primeiro...</option>
+              </select>
             </div>
           </div>
         </div>
       `,
-      width: '700px',
+      width: '720px',
       showCancelButton: true,
       confirmButtonText: 'Cadastrar Provisório',
       cancelButtonText: 'Cancelar',
@@ -18488,23 +18634,8 @@ function renderizarTimelineEmElemento(dados, ids) {
       didOpen: () => {
         const selC1 = document.getElementById('swalClasse1');
         const selC2 = document.getElementById('swalClasse2');
-        
-        const opcoesC2 = {
-          "OPERACIONAL": ["VIATURA ATV FIM", "MATERIAL OPERACIONAL", "EPI", "TREINAMENTO", "APOIO OPERACIONAL"],
-          "ADMINISTRATIVO": ["VIATURA ATV MEIO", "BENS MATERIAIS"],
-          "SERVIÇO": ["OBRAS E ENGENHARIA", "SERVIÇO DE TIC", "MANUTENÇÃO DE BENS", "LOCAÇÃO", "COMPANHIAS", "SAÚDE"]
-        };
-
-        // Regra condicional
-        selC1.addEventListener('change', (e) => {
-          const val = e.target.value;
-          selC2.innerHTML = '<option value="" disabled selected>Selecione...</option>';
-          if (opcoesC2[val]) {
-            opcoesC2[val].forEach(opt => {
-              selC2.innerHTML += `<option value="${opt}">${opt}</option>`;
-            });
-          }
-        });
+        const selC3 = document.getElementById('swalClasse3');
+        configurarSelectsClassesCondicionais(selC1, selC2, selC3, '', '', '');
       },
       preConfirm: () => {
         const nome = document.getElementById('swalNovoNomeMaterial').value.trim();
@@ -18547,175 +18678,6 @@ function renderizarTimelineEmElemento(dados, ids) {
             classe3: res.value.classe3,
             ome: OME_GLOBAL
           });
-      }
-    });
-  }
-
-  function corrigirEAProvarTicket(idTicket, nomeProvisorioAtual, c1Atual, c2Atual, c3Atual) {
-    if (!ehAdminGlobal()) {
-      Swal.fire('Acesso Restrito', 'O perfil de Comandante da Unidade não possui permissão para validar cadastros pendentes de materiais.', 'error');
-      return;
-    }
-    const optC1 = `
-      <option value="" disabled>Selecione...</option>
-      <option value="OPERACIONAL">OPERACIONAL</option>
-      <option value="ADMINISTRATIVO">ADMINISTRATIVO</option>
-      <option value="SERVIÇO">SERVIÇO</option>
-    `;
-
-    const optC3 = `
-      <option value="" disabled>Selecione...</option>
-      <option value="ALIMENTAÇÃO">ALIMENTAÇÃO</option>
-      <option value="AMBULÂNCIA">AMBULÂNCIA</option>
-      <option value="ANIMAIS">ANIMAIS</option>
-      <option value="APH">APH</option>
-      <option value="AUTOMÓVEL">AUTOMÓVEL</option>
-      <option value="BÉLICO">BÉLICO</option>
-      <option value="BENS IMÓVEIS">BENS IMÓVEIS</option>
-      <option value="BENS MÓVEIS">BENS MÓVEIS</option>
-      <option value="CAMINHÃO">CAMINHÃO</option>
-      <option value="CAMINHONETE">CAMINHONETE</option>
-      <option value="CONSTRUÇÃO">CONSTRUÇÃO</option>
-      <option value="CONSUMO">CONSUMO</option>
-      <option value="CORRESPONDÊNCIA">CORRESPONDÊNCIA</option>
-      <option value="DESSEDENTAÇÃO">DESSEDENTAÇÃO</option>
-      <option value="EFETIVO">EFETIVO</option>
-      <option value="ELETRODOMÉSTICO">ELETRODOMÉSTICO</option>
-      <option value="ELETROELETRÔNICO">ELETROELETRÔNICO</option>
-      <option value="FORNECIMENTO">FORNECIMENTO</option>
-      <option value="INCÊNDIO FLORESTAL">INCÊNDIO FLORESTAL</option>
-      <option value="INCÊNDIO URBANO">INCÊNDIO URBANO</option>
-      <option value="LIMPEZA">LIMPEZA</option>
-      <option value="MATERIAL DE EXPEDIENTE">MATERIAL DE EXPEDIENTE</option>
-      <option value="MATERIAL DE LIMPEZA">MATERIAL DE LIMPEZA</option>
-      <option value="MATERIAL DE TIC">MATERIAL DE TIC</option>
-      <option value="MERGULHO">MERGULHO</option>
-      <option value="MICRO-ÔNIBUS">MICRO-ÔNIBUS</option>
-      <option value="MOBILIÁRIO">MOBILIÁRIO</option>
-      <option value="MULTIMISSÕES">MULTIMISSÕES</option>
-      <option value="OBRAS E CONSTRUÇÃO">OBRAS E CONSTRUÇÃO</option>
-      <option value="ODONTO">ODONTO</option>
-      <option value="ÔNIBUS">ÔNIBUS</option>
-      <option value="PRODUTOS PERIGOSOS">PRODUTOS PERIGOSOS</option>
-      <option value="REPAROS">REPAROS</option>
-      <option value="SALV. ALTURA">SALV. ALTURA</option>
-      <option value="SALV. AQUÁTICO">SALV. AQUÁTICO</option>
-      <option value="SALV. TERRESTRE">SALV. TERRESTRE</option>
-      <option value="SERVIÇO">SERVIÇO</option>
-      <option value="TECNOLOGIAS DIVERSAS">TECNOLOGIAS DIVERSAS</option>
-      <option value="TPEI">TPEI</option>
-      <option value="TREINAMENTO">TREINAMENTO</option>
-      <option value="UNIFORME">UNIFORME</option>
-      <option value="USO NO SERVIÇO">USO NO SERVIÇO</option>
-    `;
-
-    const nomeProvEsc = escapeHtmlProvisorio(nomeProvisorioAtual);
-    let optionsCatalogo = `<option value="${nomeProvEsc}">${nomeProvEsc}</option>`;
-    (dadosMateriaisGlobais || []).forEach(m => {
-      const nomeOficial = typeof m === 'object' ? (m.nome || m) : m;
-      if (nomeOficial !== nomeProvisorioAtual) {
-        const nomeOficialEsc = escapeHtmlProvisorio(nomeOficial);
-        optionsCatalogo += `<option value="${nomeOficialEsc}">${nomeOficialEsc}</option>`;
-      }
-    });
-
-    Swal.fire({
-      title: 'Corrigir e Oficializar Material',
-      html: `
-        <div class="text-start">
-          <p class="small text-muted mb-3">Nome cadastrado provisoriamente: <strong>${nomeProvEsc}</strong></p>
-          
-          <div class="mb-3">
-            <label class="form-label small fw-bold mb-1">Informe o Nome Definitivo / Oficial do Catálogo:</label>
-            <select id="swalNomeDefinitivo" class="form-select text-uppercase" style="width: 100%;">
-              ${optionsCatalogo}
-            </select>
-          </div>
-
-          <div class="row g-2 mb-2">
-            <div class="col-md-4">
-              <label class="form-label small fw-bold mb-1">Classe 1:</label>
-              <select id="swalClasse1" class="form-select form-select-sm">${optC1}</select>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label small fw-bold mb-1">Classe 2:</label>
-              <select id="swalClasse2" class="form-select form-select-sm">
-                 <option value="" disabled>Selecione a Classe 1 primeiro...</option>
-              </select>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label small fw-bold mb-1">Classe 3:</label>
-              <select id="swalClasse3" class="form-select form-select-sm">${optC3}</select>
-            </div>
-          </div>
-        </div>
-      `,
-      width: '750px',
-      showCancelButton: true,
-      confirmButtonText: 'Salvar e Oficializar',
-      cancelButtonText: 'Cancelar',
-      confirmButtonColor: '#198754',
-      didOpen: () => {
-        const selC1 = document.getElementById('swalClasse1');
-        const selC2 = document.getElementById('swalClasse2');
-        const selC3 = document.getElementById('swalClasse3');
-
-        const opcoesC2 = {
-          "OPERACIONAL": ["VIATURA ATV FIM", "MATERIAL OPERACIONAL", "EPI", "TREINAMENTO", "APOIO OPERACIONAL"],
-          "ADMINISTRATIVO": ["VIATURA ATV MEIO", "BENS MATERIAIS"],
-          "SERVIÇO": ["OBRAS E ENGENHARIA", "SERVIÇO DE TIC", "MANUTENÇÃO DE BENS", "LOCAÇÃO", "COMPANHIAS", "SAÚDE"]
-        };
-
-        // Função de preencher o Select de C2 dinamicamente
-        function popularClasse2(valorC1, valorSelecionadoC2) {
-          selC2.innerHTML = '<option value="" disabled selected>Selecione...</option>';
-          if (opcoesC2[valorC1]) {
-            opcoesC2[valorC1].forEach(opt => {
-              const selected = (opt === valorSelecionadoC2) ? 'selected' : '';
-              selC2.innerHTML += `<option value="${opt}" ${selected}>${opt}</option>`;
-            });
-          }
-        }
-
-        // Aciona evento de mudança manual
-        selC1.addEventListener('change', (e) => popularClasse2(e.target.value, ""));
-
-        // Se o ticket já vier com C1, carrega a lista da C2 correspondente na inicialização
-        if (c1Atual) {
-          selC1.value = c1Atual;
-          popularClasse2(c1Atual, c2Atual);
-        }
-        
-        if (c3Atual) selC3.value = c3Atual;
-
-        if (window.jQuery && $.fn.select2) {
-          $('#swalNomeDefinitivo').select2({
-            tags: true, 
-            dropdownParent: $('.swal2-container')
-          });
-          $('#swalNomeDefinitivo').val(nomeProvisorioAtual).trigger('change');
-        }
-      },
-      preConfirm: () => {
-        const novoNome = document.getElementById('swalNomeDefinitivo').value.trim();
-        const c1 = document.getElementById('swalClasse1').value;
-        const c2 = document.getElementById('swalClasse2').value;
-        const c3 = document.getElementById('swalClasse3').value;
-
-        if (!novoNome) {
-          Swal.showValidationMessage('O nome definitivo não pode ficar vazio.');
-          return false;
-        }
-        if (!c1 || !c2 || !c3) {
-          Swal.showValidationMessage('Selecione todas as três classes do material.');
-          return false;
-        }
-
-        return { nomeDefinitivo: novoNome.toUpperCase(), classe1: c1, classe2: c2, classe3: c3 };
-      }
-    }).then(res => {
-      if (res.isConfirmed && res.value) {
-        processarAvaliacaoTicket(idTicket, nomeProvisorioAtual, res.value.nomeDefinitivo, res.value.classe1, res.value.classe2, res.value.classe3);
       }
     });
   }
@@ -18932,75 +18894,6 @@ function renderizarTimelineEmElemento(dados, ids) {
       Swal.fire('Acesso Restrito', 'O perfil de Comandante da Unidade não possui permissão para validar cadastros pendentes de materiais.', 'error');
       return;
     }
-    const optC1 = `
-      <option value="" disabled>Selecione...</option>
-      <option value="OPERACIONAL">OPERACIONAL</option>
-      <option value="ADMINISTRATIVO">ADMINISTRATIVO</option>
-      <option value="SERVIÇO">SERVIÇO</option>
-    `;
-
-    const optC2 = `
-      <option value="" disabled>Selecione...</option>
-      <option value="VIATURA ATV FIM">VIATURA ATV FIM</option>
-      <option value="MATERIAL OPERACIONAL">MATERIAL OPERACIONAL</option>
-      <option value="EPI">EPI</option>
-      <option value="TREINAMENTO">TREINAMENTO</option>
-      <option value="APOIO OPERACIONAL">APOIO OPERACIONAL</option>
-      <option value="VIATURA ATV MEIO">VIATURA ATV MEIO</option>
-      <option value="BENS MATERIAIS">BENS MATERIAIS</option>
-      <option value="OBRAS E ENGENHARIA">OBRAS E ENGENHARIA</option>
-      <option value="SERVIÇO DE TIC">SERVIÇO DE TIC</option>
-      <option value="MANUTENÇÃO DE BENS">MANUTENÇÃO DE BENS</option>
-      <option value="LOCAÇÃO">LOCAÇÃO</option>
-      <option value="COMPANHIAS">COMPANHIAS</option>
-      <option value="SAÚDE">SAÚDE</option>
-    `;
-
-    const optC3 = `
-      <option value="" disabled>Selecione...</option>
-      <option value="ALIMENTAÇÃO">ALIMENTAÇÃO</option>
-      <option value="AMBULÂNCIA">AMBULÂNCIA</option>
-      <option value="ANIMAIS">ANIMAIS</option>
-      <option value="APH">APH</option>
-      <option value="AUTOMÓVEL">AUTOMÓVEL</option>
-      <option value="BÉLICO">BÉLICO</option>
-      <option value="BENS IMÓVEIS">BENS IMÓVEIS</option>
-      <option value="BENS MÓVEIS">BENS MÓVEIS</option>
-      <option value="CAMINHÃO">CAMINHÃO</option>
-      <option value="CAMINHONETE">CAMINHONETE</option>
-      <option value="CONSTRUÇÃO">CONSTRUÇÃO</option>
-      <option value="CONSUMO">CONSUMO</option>
-      <option value="CORRESPONDÊNCIA">CORRESPONDÊNCIA</option>
-      <option value="DESSEDENTAÇÃO">DESSEDENTAÇÃO</option>
-      <option value="EFETIVO">EFETIVO</option>
-      <option value="ELETRODOMÉSTICO">ELETRODOMÉSTICO</option>
-      <option value="ELETROELETRÔNICO">ELETROELETRÔNICO</option>
-      <option value="FORNECIMENTO">FORNECIMENTO</option>
-      <option value="INCÊNDIO FLORESTAL">INCÊNDIO FLORESTAL</option>
-      <option value="INCÊNDIO URBANO">INCÊNDIO URBANO</option>
-      <option value="LIMPEZA">LIMPEZA</option>
-      <option value="MATERIAL DE EXPEDIENTE">MATERIAL DE EXPEDIENTE</option>
-      <option value="MATERIAL DE LIMPEZA">MATERIAL DE LIMPEZA</option>
-      <option value="MATERIAL DE TIC">MATERIAL DE TIC</option>
-      <option value="MERGULHO">MERGULHO</option>
-      <option value="MICRO-ÔNIBUS">MICRO-ÔNIBUS</option>
-      <option value="MOBILIÁRIO">MOBILIÁRIO</option>
-      <option value="MULTIMISSÕES">MULTIMISSÕES</option>
-      <option value="OBRAS E CONSTRUÇÃO">OBRAS E CONSTRUÇÃO</option>
-      <option value="ODONTO">ODONTO</option>
-      <option value="ÔNIBUS">ÔNIBUS</option>
-      <option value="PRODUTOS PERIGOSOS">PRODUTOS PERIGOSOS</option>
-      <option value="REPAROS">REPAROS</option>
-      <option value="SALV. ALTURA">SALV. ALTURA</option>
-      <option value="SALV. AQUÁTICO">SALV. AQUÁTICO</option>
-      <option value="SALV. TERRESTRE">SALV. TERRESTRE</option>
-      <option value="SERVIÇO">SERVIÇO</option>
-      <option value="TECNOLOGIAS DIVERSAS">TECNOLOGIAS DIVERSAS</option>
-      <option value="TPEI">TPEI</option>
-      <option value="TREINAMENTO">TREINAMENTO</option>
-      <option value="UNIFORME">UNIFORME</option>
-      <option value="USO NO SERVIÇO">USO NO SERVIÇO</option>
-    `;
 
     // Monta o catálogo do arquivo como options, incluindo o valor atual já selecionado
     const nomeProvEsc = escapeHtmlProvisorio(nomeProvisorioAtual);
@@ -19016,7 +18909,7 @@ function renderizarTimelineEmElemento(dados, ids) {
     Swal.fire({
       title: 'Corrigir e Oficializar Material',
       html: `
-        <div class="text-start">
+        <div class="text-start" style="overflow-x: hidden;">
           <p class="small text-muted mb-3">Nome cadastrado provisoriamente: <strong>${nomeProvEsc}</strong></p>
           
           <div class="mb-3">
@@ -19026,40 +18919,62 @@ function renderizarTimelineEmElemento(dados, ids) {
             </select>
           </div>
 
-          <div class="row g-2 mb-2">
-            <div class="col-md-4">
+          <div class="row g-2 mb-2 mx-0">
+            <div class="col-md-4 px-1">
               <label class="form-label small fw-bold mb-1">Classe 1:</label>
-              <select id="swalClasse1" class="form-select form-select-sm">${optC1}</select>
+              <select id="swalClasse1" class="form-select form-select-sm">
+                <option value="" disabled selected>Selecione...</option>
+              </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 px-1">
               <label class="form-label small fw-bold mb-1">Classe 2:</label>
-              <select id="swalClasse2" class="form-select form-select-sm">${optC2}</select>
+              <select id="swalClasse2" class="form-select form-select-sm" disabled>
+                <option value="" disabled selected>Selecione a Classe 1 primeiro...</option>
+              </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-4 px-1">
               <label class="form-label small fw-bold mb-1">Classe 3:</label>
-              <select id="swalClasse3" class="form-select form-select-sm">${optC3}</select>
+              <select id="swalClasse3" class="form-select form-select-sm" disabled>
+                <option value="" disabled selected>Selecione a Classe 2 primeiro...</option>
+              </select>
             </div>
           </div>
         </div>
       `,
-      width: '750px',
+      width: '760px',
       showCancelButton: true,
       confirmButtonText: 'Salvar e Oficializar',
       cancelButtonText: 'Cancelar',
       confirmButtonColor: '#198754',
       didOpen: () => {
-        // Preenche os selects das classes com os valores originais do cadastro provisório
-        if (c1Atual) document.getElementById('swalClasse1').value = c1Atual;
-        if (c2Atual) document.getElementById('swalClasse2').value = c2Atual;
-        if (c3Atual) document.getElementById('swalClasse3').value = c3Atual;
+        const selC1 = document.getElementById('swalClasse1');
+        const selC2 = document.getElementById('swalClasse2');
+        const selC3 = document.getElementById('swalClasse3');
+
+        // Aplica validação condicional em cascata (Classe 1 -> Classe 2 -> Classe 3) herdada de #CAD_ITENS
+        const ctrlClasses = configurarSelectsClassesCondicionais(selC1, selC2, selC3, c1Atual, c2Atual, c3Atual);
 
         // Inicia o Select2 no campo do Catálogo permitindo escolher ou editar (tags: true)
         if (window.jQuery && $.fn.select2) {
           $('#swalNomeDefinitivo').select2({
-            tags: true, 
+            tags: true,
             dropdownParent: $('.swal2-container')
           });
           $('#swalNomeDefinitivo').val(nomeProvisorioAtual).trigger('change');
+
+          // Se o Admin escolher um material já existente no catálogo oficial, pré-preenche suas classes automaticamente
+          $('#swalNomeDefinitivo').on('change', function() {
+            const nomeSel = String($(this).val() || '').trim().toUpperCase();
+            if (!nomeSel || !window._mapaCatalogoClassesBase || !ctrlClasses) return;
+            const infoCat = window._mapaCatalogoClassesBase[nomeSel];
+            if (infoCat && infoCat.classe1 && infoCat.classe1 !== 'OUTROS') {
+              ctrlClasses.aplicarValores(
+                infoCat.classe1,
+                infoCat.classe2 !== 'OUTROS' ? infoCat.classe2 : '',
+                infoCat.classe3 !== 'OUTROS' ? infoCat.classe3 : ''
+              );
+            }
+          });
         }
       },
       preConfirm: () => {
@@ -32844,41 +32759,38 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     // Popula Classe 2 (baseado na seleção de Classe 1 se houver)
     popularSelectClasse2CadItens(sel1 ? sel1.value : '');
 
-    // Popula Classe 3
-    if (sel3) {
-      const valAtual3 = sel3.value;
-      let html3 = '<option value="">Selecione a Classe 3...</option>';
-      const c3List = dados.classes3 || [];
-      c3List.forEach(c => {
-        if (c) html3 += `<option value="${escapeHtmlResumo(c)}">${escapeHtmlResumo(c)}</option>`;
-      });
-      html3 += '<option value="__NOVA__">+ Adicionar Outra Classe 3...</option>';
-      sel3.innerHTML = html3;
-      if (valAtual3) setSelectValueComFallback(sel3, valAtual3);
-    }
+    // Popula Classe 3 (baseado na seleção de Classe 1 + Classe 2 se houver)
+    const sel2Atual = document.getElementById('cadItens_inputClasse2');
+    popularSelectClasse3CadItens(sel1 ? sel1.value : '', sel2Atual ? sel2Atual.value : '');
   }
 
   function popularSelectClasse2CadItens(valC1, valSelecionado) {
     const sel2 = document.getElementById('cadItens_inputClasse2');
     if (!sel2) return;
 
+    const c1Key = String(valC1 || '').trim().toUpperCase();
     const valAtual2 = valSelecionado !== undefined ? valSelecionado : sel2.value;
     let listaC2 = [];
 
-    if (valC1 && cacheDadosCadItens && cacheDadosCadItens.mapaClasses1Para2 && cacheDadosCadItens.mapaClasses1Para2[valC1]) {
-      listaC2 = [...cacheDadosCadItens.mapaClasses1Para2[valC1]];
+    if (c1Key && window._hierarquiaClassesCadItens && window._hierarquiaClassesCadItens.c1ParaC2 && window._hierarquiaClassesCadItens.c1ParaC2[c1Key]) {
+      listaC2 = [...window._hierarquiaClassesCadItens.c1ParaC2[c1Key]];
     }
-    if (valC1 && MAPA_CLASSES_PADRAO_C2_CAD_ITENS[valC1]) {
-      MAPA_CLASSES_PADRAO_C2_CAD_ITENS[valC1].forEach(opt => {
+    if (c1Key && cacheDadosCadItens && cacheDadosCadItens.mapaClasses1Para2 && cacheDadosCadItens.mapaClasses1Para2[c1Key]) {
+      cacheDadosCadItens.mapaClasses1Para2[c1Key].forEach(opt => {
+        if (!listaC2.includes(opt)) listaC2.push(opt);
+      });
+    }
+    if (c1Key && MAPA_CLASSES_PADRAO_C2_CAD_ITENS[c1Key]) {
+      MAPA_CLASSES_PADRAO_C2_CAD_ITENS[c1Key].forEach(opt => {
         if (!listaC2.includes(opt)) listaC2.push(opt);
       });
     }
 
-    if (listaC2.length === 0) {
+    if (!c1Key && listaC2.length === 0) {
       listaC2 = (cacheDadosCadItens && cacheDadosCadItens.classes2) ? [...cacheDadosCadItens.classes2] : [];
     }
 
-    listaC2.sort();
+    listaC2.sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
     let html2 = '<option value="">Selecione a Classe 2...</option>';
     listaC2.forEach(c => {
@@ -32887,10 +32799,58 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     html2 += '<option value="__NOVA__">+ Adicionar Outra Classe 2...</option>';
     sel2.innerHTML = html2;
 
-    if (valAtual2) {
+    if (valAtual2 && (!c1Key || listaC2.includes(String(valAtual2).trim().toUpperCase()))) {
+      setSelectValueComFallback(sel2, valAtual2);
+    } else if (valSelecionado !== undefined && valAtual2) {
       setSelectValueComFallback(sel2, valAtual2);
     } else {
       sel2.value = '';
+    }
+  }
+
+  function popularSelectClasse3CadItens(valC1, valC2, valSelecionado) {
+    const sel3 = document.getElementById('cadItens_inputClasse3');
+    if (!sel3) return;
+
+    const c1Key = String(valC1 || '').trim().toUpperCase();
+    const c2Key = String(valC2 || '').trim().toUpperCase();
+    const valAtual3 = valSelecionado !== undefined ? valSelecionado : sel3.value;
+    let listaC3 = [];
+
+    if (c1Key && c2Key) {
+      const k12 = c1Key + '|||' + c2Key;
+      if (window._hierarquiaClassesCadItens && window._hierarquiaClassesCadItens.c1c2ParaC3 && window._hierarquiaClassesCadItens.c1c2ParaC3[k12]) {
+        listaC3 = [...window._hierarquiaClassesCadItens.c1c2ParaC3[k12]];
+      }
+      if (cacheDadosCadItens && cacheDadosCadItens.mapaClasses12Para3 && cacheDadosCadItens.mapaClasses12Para3[k12]) {
+        cacheDadosCadItens.mapaClasses12Para3[k12].forEach(opt => {
+          if (!listaC3.includes(opt)) listaC3.push(opt);
+        });
+      }
+      if (listaC3.length === 0 && window._hierarquiaClassesCadItens && window._hierarquiaClassesCadItens.c2ParaC3 && window._hierarquiaClassesCadItens.c2ParaC3[c2Key]) {
+        listaC3 = [...window._hierarquiaClassesCadItens.c2ParaC3[c2Key]];
+      }
+    }
+
+    if ((!c1Key || !c2Key) && listaC3.length === 0) {
+      listaC3 = (cacheDadosCadItens && cacheDadosCadItens.classes3) ? [...cacheDadosCadItens.classes3] : [];
+    }
+
+    listaC3.sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    let html3 = '<option value="">Selecione a Classe 3...</option>';
+    listaC3.forEach(c => {
+      if (c) html3 += `<option value="${escapeHtmlResumo(c)}">${escapeHtmlResumo(c)}</option>`;
+    });
+    html3 += '<option value="__NOVA__">+ Adicionar Outra Classe 3...</option>';
+    sel3.innerHTML = html3;
+
+    if (valAtual3 && ((!c1Key || !c2Key) || listaC3.includes(String(valAtual3).trim().toUpperCase()))) {
+      setSelectValueComFallback(sel3, valAtual3);
+    } else if (valSelecionado !== undefined && valAtual3) {
+      setSelectValueComFallback(sel3, valAtual3);
+    } else {
+      sel3.value = '';
     }
   }
 
@@ -32898,8 +32858,14 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     const sel1 = document.getElementById('cadItens_inputClasse1');
     const sel2 = document.getElementById('cadItens_inputClasse2');
     const valC1 = sel1 ? sel1.value : '';
-    const valC2Atual = sel2 ? sel2.value : '';
-    popularSelectClasse2CadItens(valC1, valC2Atual);
+    popularSelectClasse2CadItens(valC1, undefined);
+    popularSelectClasse3CadItens(valC1, sel2 ? sel2.value : '', undefined);
+  }
+
+  function aoMudarClasse2CadItens() {
+    const sel1 = document.getElementById('cadItens_inputClasse1');
+    const sel2 = document.getElementById('cadItens_inputClasse2');
+    popularSelectClasse3CadItens(sel1 ? sel1.value : '', sel2 ? sel2.value : '', undefined);
   }
 
   function setSelectValueComFallback(sel, val) {
@@ -33017,7 +32983,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       if (selConsumo) selConsumo.value = 'NÃO';
       if (inputC1) inputC1.value = '';
       popularSelectClasse2CadItens('', '');
-      if (inputC3) inputC3.value = '';
+      popularSelectClasse3CadItens('', '', '');
       if (inputM1) inputM1.value = '';
       if (inputMod1) inputMod1.value = '';
       if (inputM2) inputM2.value = '';
@@ -33074,7 +33040,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
 
     setSelectValueComFallback(inputC1, valC1);
     popularSelectClasse2CadItens(inputC1 ? inputC1.value : '', valC2);
-    setSelectValueComFallback(inputC3, valC3);
+    popularSelectClasse3CadItens(inputC1 ? inputC1.value : '', inputC2 ? inputC2.value : '', valC3);
 
     if (inputM1) inputM1.value = buscarValor(k => k.includes('MARCA') && k.includes('1'));
     if (inputMod1) inputMod1.value = buscarValor(k => k.includes('MODELO') && k.includes('1'));
