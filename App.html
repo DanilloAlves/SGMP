@@ -11348,20 +11348,11 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     html += `<div class="tree-root-container" id="sortableRaizes">`;
     
     function gerarGalho(idPai) {
-        const parentNode = locais.find(p => String(p.id) === String(idPai));
-        const parentNome = parentNode ? String(parentNode.nome || '').trim().toUpperCase() : '';
-        const parentNomeSemEsp = parentNome.replace(/\s+/g, '');
-
-        const filhos = locais.filter(l => {
-          const pId = String(l.idPai || '').trim();
-          if (pId === String(idPai)) return true;
-          if (parentNome && (pId.toUpperCase() === parentNome || pId.replace(/\s+/g, '').toUpperCase() === parentNomeSemEsp)) return true;
-          return false;
-        });
+        const filhos = obterFilhosOrdenadosArvore(locais, idPai);
         if (filhos.length === 0) return '';
         
         let subHtml = `<div class="tree-node">`;
-        filhos.forEach((f) => {
+        filhos.forEach((f, idx) => {
           let matsDoLocal = cacheMateriaisAtrelados[f.id] || [];
           
           if (filtrosAtivos.length > 0) {
@@ -11388,8 +11379,16 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
           const totalItens = obterTotalItensSubarvore(f.id);
           const temMateriais = matsDoLocal.length > 0;
 
+          const idFilhoEsc = String(f.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const btnSubirFilho = idx > 0 ? `<button class="btn btn-sm btn-outline-secondary me-1 py-0 px-1" title="Mover para Cima" onclick="moverOrdemNoArvore('${idFilhoEsc}', -1)"><i class="fa-solid fa-arrow-up"></i></button>` : '';
+          const btnDescerFilho = idx < filhos.length - 1 ? `<button class="btn btn-sm btn-outline-secondary me-1 py-0 px-1" title="Mover para Baixo" onclick="moverOrdemNoArvore('${idFilhoEsc}', 1)"><i class="fa-solid fa-arrow-down"></i></button>` : '';
+
           let botoesAcaoFilho = '';
           let htmlFilhoBtns = '';
+          if (podeMoverArvore || podeGerenciarLocais) {
+            if (btnSubirFilho) htmlFilhoBtns += btnSubirFilho;
+            if (btnDescerFilho) htmlFilhoBtns += btnDescerFilho;
+          }
           const ehVtrFilho = (typeof ehViaturaLocal === 'function') && ehViaturaLocal(f.nome);
           if (ehVtrFilho) {
             htmlFilhoBtns += `<button class="btn btn-sm btn-outline-warning text-dark me-1" title="Migrar Locais e Materiais para outra Viatura (Substituição Operacional)" onclick="abrirModalMigrarViatura('${f.id}', '${f.nome.replace(/'/g, "\\'")}', '${ome}')"><i class="fa-solid fa-arrow-right-arrow-left"></i></button>`;
@@ -11474,17 +11473,7 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
         return subHtml;
     }
 
-    const raizes = locais.filter(l => !l.idPai);
-    raizes.sort((a, b) => {
-      const aNome = String(a.nome || '').trim().toUpperCase();
-      const bNome = String(b.nome || '').trim().toUpperCase();
-      if (aNome === 'SEDE') return -1;
-      if (bNome === 'SEDE') return 1;
-      const aOrd = (a.ordem !== undefined && a.ordem !== null && a.ordem !== '') ? parseInt(a.ordem) : 999999;
-      const bOrd = (b.ordem !== undefined && b.ordem !== null && b.ordem !== '') ? parseInt(b.ordem) : 999999;
-      if (aOrd !== bOrd) return aOrd - bOrd;
-      return aNome.localeCompare(bNome);
-    });
+    const raizes = ordenarNosArvore(locais.filter(l => !l.idPai || String(l.idPai).trim() === ''), true);
     raizes.forEach((l, idx) => {
         let matsDoLocal = cacheMateriaisAtrelados[l.id] || [];
         
@@ -11504,8 +11493,9 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
         const totalItens = obterTotalItensRaiz(l.id);
         const temMateriais = matsDoLocal.length > 0;
 
-        const btnSubir = idx > 0 ? `<button class="btn btn-sm btn-outline-secondary me-1 py-0 px-1" title="Mover para Cima" onclick="moverOrdemRaiz(${idx}, -1)"><i class="fa-solid fa-arrow-up"></i></button>` : '';
-        const btnDescer = idx < raizes.length - 1 ? `<button class="btn btn-sm btn-outline-secondary me-1 py-0 px-1" title="Mover para Baixo" onclick="moverOrdemRaiz(${idx}, 1)"><i class="fa-solid fa-arrow-down"></i></button>` : '';
+        const idRaizEsc = String(l.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const btnSubir = idx > 0 ? `<button class="btn btn-sm btn-outline-secondary me-1 py-0 px-1" title="Mover para Cima" onclick="moverOrdemNoArvore('${idRaizEsc}', -1)"><i class="fa-solid fa-arrow-up"></i></button>` : '';
+        const btnDescer = idx < raizes.length - 1 ? `<button class="btn btn-sm btn-outline-secondary me-1 py-0 px-1" title="Mover para Baixo" onclick="moverOrdemNoArvore('${idRaizEsc}', 1)"><i class="fa-solid fa-arrow-down"></i></button>` : '';
 
         let botoesAcaoRaiz = '';
         const botoesRaizInternos = [];
@@ -11581,44 +11571,172 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     container.innerHTML = html;
   }
 
+  function obterOrdemNumericaNoArvore(no) {
+    if (!no || no.ordem === undefined || no.ordem === null || no.ordem === '') return 999999;
+    const parsed = parseInt(no.ordem, 10);
+    return isNaN(parsed) ? 999999 : parsed;
+  }
+
+  function ordenarNosArvore(lista, ehRaiz) {
+    return (lista || []).slice().sort((a, b) => {
+      const aNome = String(a.nome || '').trim().toUpperCase();
+      const bNome = String(b.nome || '').trim().toUpperCase();
+      const aOrd = obterOrdemNumericaNoArvore(a);
+      const bOrd = obterOrdemNumericaNoArvore(b);
+      if (ehRaiz) {
+        const aOrdEf = (aNome === 'SEDE' && aOrd === 999999) ? 0 : aOrd;
+        const bOrdEf = (bNome === 'SEDE' && bOrd === 999999) ? 0 : bOrd;
+        if (aOrdEf !== bOrdEf) return aOrdEf - bOrdEf;
+      } else {
+        if (aOrd !== bOrd) return aOrd - bOrd;
+      }
+      return aNome.localeCompare(bNome, 'pt-BR', { numeric: true, sensitivity: 'base' });
+    });
+  }
+
+  function obterFilhosOrdenadosArvore(listaCompleta, idPai) {
+    const lista = listaCompleta || [];
+    const parentNode = lista.find(p => String(p.id) === String(idPai));
+    const parentNome = parentNode ? String(parentNode.nome || '').trim().toUpperCase() : '';
+    const parentNomeSemEsp = parentNome.replace(/\s+/g, '');
+
+    const filhos = lista.filter(l => {
+      const pId = String(l.idPai || '').trim();
+      if (!pId) return false;
+      if (pId === String(idPai)) return true;
+      if (parentNome && (pId.toUpperCase() === parentNome || pId.replace(/\s+/g, '').toUpperCase() === parentNomeSemEsp)) return true;
+      return false;
+    });
+    return ordenarNosArvore(filhos, false);
+  }
+
   function moverOrdemRaiz(indexAtual, direcao) {
-    const raizes = (cacheLocaisArvore || []).filter(l => !l.idPai);
+    const raizes = ordenarNosArvore((cacheLocaisArvore || []).filter(l => !l.idPai || String(l.idPai).trim() === ''), true);
+    if (!raizes[indexAtual]) return;
+    moverOrdemNoArvore(raizes[indexAtual].id, direcao);
+  }
+
+  function moverOrdemNoArvore(idNo, direcao) {
+    const ehAdminOuChefe = (typeof ehAdminOuChefeGlobal === 'function') && ehAdminOuChefeGlobal();
+    const podeMover = (typeof temPermissao === 'function' && (temPermissao('movimentar_arvore') || temPermissao('gerenciar_locais'))) || ehAdminOuChefe;
+    if (!podeMover) return;
+
+    const lista = cacheLocaisArvore || [];
+    const noAlvo = lista.find(l => String(l.id) === String(idNo));
+    if (!noAlvo) return;
+
+    const idPaiAlvo = String(noAlvo.idPai || '').trim();
+    let irmaos = [];
+    if (!idPaiAlvo) {
+      irmaos = ordenarNosArvore(lista.filter(l => !l.idPai || String(l.idPai).trim() === ''), true);
+    } else {
+      const idPaiUpper = idPaiAlvo.toUpperCase();
+      const idPaiSemEsp = idPaiUpper.replace(/\s+/g, '');
+      const paiNo = lista.find(p => {
+        const pId = String(p.id || '').trim();
+        const pNome = String(p.nome || '').trim().toUpperCase();
+        return pId === idPaiAlvo || pNome === idPaiUpper || pNome.replace(/\s+/g, '') === idPaiSemEsp;
+      });
+      if (paiNo) {
+        irmaos = obterFilhosOrdenadosArvore(lista, paiNo.id);
+      } else {
+        irmaos = ordenarNosArvore(lista.filter(l => String(l.idPai || '').trim() === idPaiAlvo), false);
+      }
+    }
+
+    const indexAtual = irmaos.findIndex(item => String(item.id) === String(idNo));
     const novoIndex = indexAtual + direcao;
+    if (indexAtual === -1 || novoIndex < 0 || novoIndex >= irmaos.length) return;
 
-    if (novoIndex < 0 || novoIndex >= raizes.length) return;
+    // Troca a posição entre os irmãos do mesmo nível (Subunidade, Setor ou Local)
+    const temp = irmaos[indexAtual];
+    irmaos[indexAtual] = irmaos[novoIndex];
+    irmaos[novoIndex] = temp;
 
-    const temp = raizes[indexAtual];
-    raizes[indexAtual] = raizes[novoIndex];
-    raizes[novoIndex] = temp;
-
-    let novaListaOrdenada = [];
-    raizes.forEach(raiz => {
-      novaListaOrdenada.push(raiz);
-      adicionarFilhosRecursivos(raiz.id, cacheLocaisArvore, novaListaOrdenada);
+    // Atualiza a ordem local dos irmãos para que a reconstrução respeite imediatamente a troca
+    irmaos.forEach((item, i) => {
+      item.ordem = i + 1;
     });
 
-    // ATUALIZAÇÃO OTIMISTA INSTANTÂNEA: Renderiza na tela sem esperar requisição de rede (0ms)
+    // Reconstrói a lista completa em pré-ordem preservando todos os níveis e nós
+    const novaListaOrdenada = [];
+    const visitados = new Set();
+    const raizesOrdenadas = ordenarNosArvore(lista.filter(l => !l.idPai || String(l.idPai).trim() === ''), true);
+
+    raizesOrdenadas.forEach(raiz => {
+      const idR = String(raiz.id);
+      if (visitados.has(idR)) return;
+      visitados.add(idR);
+      novaListaOrdenada.push(raiz);
+      adicionarFilhosRecursivos(raiz.id, lista, novaListaOrdenada, visitados);
+    });
+
+    // Garante que nenhum nó órfão seja descartado
+    lista.forEach(item => {
+      const idI = String(item.id);
+      if (!visitados.has(idI)) {
+        visitados.add(idI);
+        novaListaOrdenada.push(item);
+      }
+    });
+
+    // Sincroniza a numeração global de ordem (1..N), idêntica à persistência no BigQuery
+    novaListaOrdenada.forEach((item, idx) => {
+      item.ordem = idx + 1;
+    });
+
+    // Preserva os painéis de materiais expandidos na tela durante a re-renderização
+    const paineisAbertos = new Set();
+    document.querySelectorAll('#arvoreContainer [id^="mats_local_"]').forEach(el => {
+      if (el.style.display !== 'none') {
+        paineisAbertos.add(el.id.replace('mats_local_', ''));
+      }
+    });
+
+    // ATUALIZAÇÃO OTIMISTA INSTANTÂNEA (0ms)
     cacheLocaisArvore = novaListaOrdenada;
     renderizarArvoreLocais();
+
+    paineisAbertos.forEach(localId => {
+      const painel = document.getElementById('mats_local_' + localId);
+      const icone = document.getElementById('icon_toggle_' + localId);
+      if (painel) painel.style.display = 'block';
+      if (icone) icone.className = 'fa-solid fa-minus small';
+    });
 
     const idsOrdenados = novaListaOrdenada.map(l => l.id);
     const selOme = document.getElementById('selectOmeArvore');
     const omeAtual = selOme ? (selOme.value || selOme.getAttribute('data-value') || '') : (OME_GLOBAL || '');
+    const nosPayload = novaListaOrdenada.map(l => ({
+      id: l.id,
+      ome: l.ome || omeAtual,
+      nome: l.nome,
+      idPai: l.idPai || '',
+      ordem: l.ordem
+    }));
 
-    // Salva em segundo plano de forma silenciosa
-    google.script.run
-      .withFailureHandler(err => {
-        Swal.fire('Erro ao salvar ordem', err.message, 'error');
-        carregarLocaisArvoreGeral(true);
-      })
-      .salvarNovaOrdemLocais(idsOrdenados, omeAtual);
+    // Debounce curto evita colisões de UPDATE simultâneo no BigQuery quando o usuário clica várias vezes seguidas
+    if (window._timerSalvarOrdemArvore) {
+      clearTimeout(window._timerSalvarOrdemArvore);
+    }
+    window._timerSalvarOrdemArvore = setTimeout(() => {
+      google.script.run
+        .withFailureHandler(err => {
+          Swal.fire('Erro ao salvar ordem', err.message, 'error');
+          carregarLocaisArvoreGeral(true);
+        })
+        .salvarNovaOrdemLocais(idsOrdenados, omeAtual, nosPayload);
+    }, 450);
   }
 
-  function adicionarFilhosRecursivos(idPai, listaCompleta, destinoArray) {
-    const filhos = listaCompleta.filter(l => String(l.idPai) === String(idPai));
+  function adicionarFilhosRecursivos(idPai, listaCompleta, destinoArray, visitados) {
+    const filhos = obterFilhosOrdenadosArvore(listaCompleta, idPai);
     filhos.forEach(f => {
+      const idF = String(f.id);
+      if (visitados && visitados.has(idF)) return;
+      if (visitados) visitados.add(idF);
       destinoArray.push(f);
-      adicionarFilhosRecursivos(f.id, listaCompleta, destinoArray);
+      adicionarFilhosRecursivos(f.id, listaCompleta, destinoArray, visitados);
     });
   }
 
@@ -12786,10 +12904,10 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     }
 
     // Geração hierárquica da árvore adaptada para PDF
-    const raizes = cacheLocaisArvore.filter(l => !l.idPai);
+    const raizes = ordenarNosArvore(cacheLocaisArvore.filter(l => !l.idPai || String(l.idPai).trim() === ''), true);
 
     function montarGalhoPrint(idPai) {
-      const filhos = cacheLocaisArvore.filter(l => String(l.idPai) === String(idPai));
+      const filhos = obterFilhosOrdenadosArvore(cacheLocaisArvore, idPai);
       if (filhos.length === 0) return '';
 
       let subHtml = '<div class="tree-node">';

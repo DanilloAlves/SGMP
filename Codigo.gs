@@ -2169,7 +2169,8 @@ function sincronizarViaturasInventarioNaArvore_(omePadrao, idSedeOficial, locais
                 id: paiEmDados.id,
                 ome: omePadrao,
                 nome: paiEmDados.nome,
-                idPai: ""
+                idPai: "",
+                ordem: (paiEmDados.ordem !== undefined && paiEmDados.ordem !== null && !isNaN(parseInt(paiEmDados.ordem, 10))) ? parseInt(paiEmDados.ordem, 10) : 999999
               });
               noPaiAchado = true;
             }
@@ -2234,17 +2235,25 @@ function sincronizarViaturasInventarioNaArvore_(omePadrao, idSedeOficial, locais
         return false;
       });
 
+      var ordemVtr = (matchDado && matchDado.ordem !== undefined && matchDado.ordem !== null && !isNaN(parseInt(matchDado.ordem, 10)))
+        ? parseInt(matchDado.ordem, 10)
+        : 999999;
+
       if (setorExistente) {
         setorExistente.id = idVtr;
         setorExistente.nome = nomeSetorAlvo;
         setorExistente.idPai = idPaiAlvo;
         setorExistente.isViatura = true;
+        if (ordemVtr !== 999999 || setorExistente.ordem === undefined || setorExistente.ordem === null) {
+          setorExistente.ordem = ordemVtr;
+        }
       } else {
         locais.push({
           id: idVtr,
           ome: omePadrao,
           nome: nomeSetorAlvo,
           idPai: idPaiAlvo,
+          ordem: ordemVtr,
           isViatura: true
         });
       }
@@ -2519,13 +2528,16 @@ function obterLocaisArvoreGeral_(unidadeOmega) {
         var omeLoc = String(f[1] && f[1].v ? f[1].v : "").trim();
         var nomeLoc = String(f[2] && f[2].v ? f[2].v : "").trim();
         var idPaiLoc = String(f[3] && f[3].v ? f[3].v : "").trim();
+        var ordemRaw = (f[4] && f[4].v !== null && f[4].v !== undefined && String(f[4].v).trim() !== "") ? parseInt(f[4].v, 10) : 999999;
+        var ordemLoc = isNaN(ordemRaw) ? 999999 : ordemRaw;
         if (idLoc && nomeLoc) {
           if (!mapaIdsExistentes[idLoc]) {
             lista.push({
               id: idLoc,
               ome: (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(omeLoc) : omeLoc,
               nome: nomeLoc,
-              idPai: idPaiLoc
+              idPai: idPaiLoc,
+              ordem: ordemLoc
             });
             mapaIdsExistentes[idLoc] = true;
           }
@@ -2559,20 +2571,24 @@ function obterLocaisArvorePlanilhaFallback_(omePadrao) {
     var ss = abrirPlanilhaSegura_(ID_PLANILHA_AUXILIAR);
     var sheet = ss.getSheetByName(ABA_LOCAIS_ARMAZENAMENTO);
     if (!sheet || sheet.getLastRow() <= 1) return [];
-    var dados = sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues();
+    var numCols = Math.min(Math.max(sheet.getLastColumn(), 4), 5);
+    var dados = sheet.getRange(2, 1, sheet.getLastRow() - 1, numCols).getValues();
     var lista = [];
     for (var i = 0; i < dados.length; i++) {
       var idLoc = String(dados[i][0] || "").trim();
       var omeLoc = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(dados[i][1]) : String(dados[i][1] || "").trim();
       var nomeLoc = String(dados[i][2] || "").trim();
       var idPaiLoc = String(dados[i][3] || "").trim();
+      var ordemRaw = (numCols >= 5 && dados[i][4] !== "" && dados[i][4] !== null && dados[i][4] !== undefined) ? parseInt(dados[i][4], 10) : (i + 1);
+      var ordemLoc = isNaN(ordemRaw) ? (i + 1) : ordemRaw;
       if (idLoc && nomeLoc) {
         if (!omePadrao || omeLoc.toUpperCase() === omePadrao.toUpperCase()) {
           lista.push({
             id: idLoc,
             ome: omeLoc,
             nome: nomeLoc,
-            idPai: idPaiLoc
+            idPai: idPaiLoc,
+            ordem: ordemLoc
           });
         }
       }
@@ -3283,7 +3299,8 @@ function getArvoreLocais(unidadeOmega) {
         id: item.id,
         ome: item.ome,
         nome: item.nome,
-        idPai: idPaiEfetivo
+        idPai: idPaiEfetivo,
+        ordem: (item.ordem !== undefined && item.ordem !== null && !isNaN(parseInt(item.ordem, 10))) ? parseInt(item.ordem, 10) : 999999
       });
     });
 
@@ -3294,17 +3311,21 @@ function getArvoreLocais(unidadeOmega) {
       console.warn("Aviso ao sincronizar viaturas do inventário na árvore: " + eVtrArvore.message);
     }
 
-    // Garante que a SEDE seja sempre a primeira raiz no topo da árvore
+    // Ordena os nós preservando a ordem personalizada salva (e SEDE no topo quando sem ordem customizada)
     locais.sort(function(a, b) {
       var aPai = a.idPai ? String(a.idPai).trim() : '';
       var bPai = b.idPai ? String(b.idPai).trim() : '';
+      var aOrd = (a.ordem !== undefined && a.ordem !== null && a.ordem !== '' && !isNaN(parseInt(a.ordem, 10))) ? parseInt(a.ordem, 10) : 999999;
+      var bOrd = (b.ordem !== undefined && b.ordem !== null && b.ordem !== '' && !isNaN(parseInt(b.ordem, 10))) ? parseInt(b.ordem, 10) : 999999;
+      var aNome = String(a.nome || '').trim().toUpperCase();
+      var bNome = String(b.nome || '').trim().toUpperCase();
       if (!aPai && !bPai) {
-        var aNome = String(a.nome || '').trim().toUpperCase();
-        var bNome = String(b.nome || '').trim().toUpperCase();
-        if (aNome === 'SEDE') return -1;
-        if (bNome === 'SEDE') return 1;
-        var aOrd = (a.ordem !== undefined && a.ordem !== null && a.ordem !== '') ? parseInt(a.ordem) : 999999;
-        var bOrd = (b.ordem !== undefined && b.ordem !== null && b.ordem !== '') ? parseInt(b.ordem) : 999999;
+        var aOrdEfetivo = (aNome === 'SEDE' && aOrd === 999999) ? 0 : aOrd;
+        var bOrdEfetivo = (bNome === 'SEDE' && bOrd === 999999) ? 0 : bOrd;
+        if (aOrdEfetivo !== bOrdEfetivo) return aOrdEfetivo - bOrdEfetivo;
+        return aNome.localeCompare(bNome);
+      }
+      if (aPai === bPai) {
         if (aOrd !== bOrd) return aOrd - bOrd;
         return aNome.localeCompare(bNome);
       }
@@ -10692,7 +10713,7 @@ function getOpcoesOrgDataPorOme(ome) {
 
 
 
-function salvarNovaOrdemLocais(idsOrdenados, omeParam) {
+function salvarNovaOrdemLocais(idsOrdenados, omeParam, nosOrdenados) {
   try {
     if (!idsOrdenados || !Array.isArray(idsOrdenados) || idsOrdenados.length === 0) {
       return "Nenhum local para ordenar.";
@@ -10700,15 +10721,21 @@ function salvarNovaOrdemLocais(idsOrdenados, omeParam) {
 
     garantirTabelaArvore_();
 
+    var omePadraoParam = omeParam ? ((typeof obterOmePadronizada === 'function') ? obterOmePadronizada(omeParam) : String(omeParam).trim()) : "";
+
     // 1. Atualiza a ordem diretamente na base centralizada BigQuery (tb_Arvore)
     try {
       var whenClausulas = [];
       var idsParaIn = [];
+      var mapaOrdemPorId = {};
       for (var idx = 0; idx < idsOrdenados.length; idx++) {
-        var idStr = String(idsOrdenados[idx]).trim().replace(/'/g, "\\'");
-        if (!idStr) continue;
-        whenClausulas.push("WHEN '" + idStr + "' THEN " + (idx + 1));
+        var idOrig = String(idsOrdenados[idx] || "").trim();
+        if (!idOrig) continue;
+        var idStr = idOrig.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        var ordemVal = idx + 1;
+        whenClausulas.push("WHEN '" + idStr + "' THEN " + ordemVal);
         idsParaIn.push("'" + idStr + "'");
+        mapaOrdemPorId[idOrig] = ordemVal;
       }
 
       if (whenClausulas.length > 0) {
@@ -10716,6 +10743,45 @@ function salvarNovaOrdemLocais(idsOrdenados, omeParam) {
                              "SET Ordem = CASE ID_Local " + whenClausulas.join(" ") + " ELSE Ordem END " +
                              "WHERE ID_Local IN (" + idsParaIn.join(", ") + ")";
         executarEscritaBigQuerySegura(sqlUpdateOrdem);
+
+        // Garante persistência também para nós gerados dinamicamente (ex: viaturas sincronizadas ou subunidades virtuais) ainda não gravados na tb_Arvore
+        if (Array.isArray(nosOrdenados) && nosOrdenados.length > 0) {
+          try {
+            var resExist = executarConsultaBigQuerySegura(
+              "SELECT DISTINCT ID_Local FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ARVORE + "` WHERE ID_Local IN (" + idsParaIn.join(", ") + ")"
+            );
+            var setExistBq = {};
+            if (resExist && resExist.rows) {
+              resExist.rows.forEach(function(r) {
+                if (r.f && r.f[0] && r.f[0].v) {
+                  setExistBq[String(r.f[0].v).trim()] = true;
+                }
+              });
+            }
+
+            var valuesInsert = [];
+            nosOrdenados.forEach(function(no) {
+              if (!no) return;
+              var idNo = String(no.id || "").trim();
+              var nomeNo = String(no.nome || "").trim();
+              if (!idNo || !nomeNo || setExistBq[idNo]) return;
+              var omeNo = String(no.ome || omePadraoParam || "").trim();
+              if (!omeNo) return;
+              var idPaiNo = String(no.idPai || "").trim();
+              var ordNo = mapaOrdemPorId[idNo] || parseInt(no.ordem, 10) || 999999;
+              var esc = function(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"); };
+              valuesInsert.push("('" + esc(idNo) + "', '" + esc(omeNo) + "', '" + esc(nomeNo) + "', '" + esc(idPaiNo) + "', " + ordNo + ")");
+              setExistBq[idNo] = true;
+            });
+
+            if (valuesInsert.length > 0) {
+              var sqlInsFaltantes = "INSERT INTO `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ARVORE + "` (ID_Local, Unidade_OME, Nome_Local, ID_Pai, Ordem) VALUES " + valuesInsert.join(", ");
+              executarEscritaBigQuerySegura(sqlInsFaltantes);
+            }
+          } catch (eInsOrd) {
+            console.warn("Aviso ao inserir nós faltantes na ordenação da árvore: " + eInsOrd.message);
+          }
+        }
       }
     } catch (eBqOrd) {
       console.warn("Aviso ao salvar ordem no BigQuery: " + eBqOrd.message);
@@ -10733,19 +10799,22 @@ function salvarNovaOrdemLocais(idsOrdenados, omeParam) {
 
         if (sheet && sheet.getLastRow() > 1) {
           var dados = sheet.getDataRange().getValues();
-          var cabecalho = dados[0];
+          var cabecalho = dados[0].slice();
+          var temColOrdem = cabecalho.length >= 5;
           var mapaLinhas = {};
 
           for (var i = 1; i < dados.length; i++) {
             var id = String(dados[i][0]).trim();
-            if (id) mapaLinhas[id] = dados[i];
+            if (id) mapaLinhas[id] = dados[i].slice();
           }
 
           var novasLinhas = [cabecalho];
           for (var j = 0; j < idsOrdenados.length; j++) {
             var idOrd = String(idsOrdenados[j]).trim();
             if (mapaLinhas[idOrd]) {
-              novasLinhas.push(mapaLinhas[idOrd]);
+              var linhaAtual = mapaLinhas[idOrd];
+              if (temColOrdem) linhaAtual[4] = j + 1;
+              novasLinhas.push(linhaAtual);
               delete mapaLinhas[idOrd];
             }
           }
