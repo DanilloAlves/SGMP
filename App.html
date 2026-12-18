@@ -18402,68 +18402,93 @@ function renderizarTimelineEmElemento(dados, ids) {
   // Abre o modal para criar um material provisório
   // Abre o modal para criar um material provisório
   // Abre o modal para criar um material provisório
-  // Helper compartilhado para validação condicional em cascata (Classe 1 -> Classe 2 -> Classe 3) herdada de #CAD_ITENS
-  function obterHierarquiaClassesLocal() {
-    const padraoC1ParaC2 = {
-      "OPERACIONAL": ["APOIO OPERACIONAL", "EPI", "MATERIAL OPERACIONAL", "TREINAMENTO", "VIATURA ATV FIM"],
-      "ADMINISTRATIVO": ["BENS MATERIAIS", "VIATURA ATV MEIO"],
-      "SERVIÇO": ["COMPANHIAS", "LOCAÇÃO", "MANUTENÇÃO DE BENS", "OBRAS E ENGENHARIA", "SAÚDE", "SERVIÇO DE TIC"]
+  // Matriz oficial herdada de '#AUX'!AO:AQ da planilha 1wVvcbuSW4k5o4BmZoj7EYfazBVvyk5z6n1Pdj8qgmXo
+  const HIERARQUIA_CLASSES_OFICIAL_AUX = (function() {
+    const c3Operacional = [
+      "INCÊNDIO URBANO", "INCÊNDIO FLORESTAL", "APH", "SALV. TERRESTRE",
+      "SALV. AQUÁTICO", "SALV. ALTURA", "MERGULHO", "PRODUTOS PERIGOSOS", "MULTIMISSÕES"
+    ];
+    const c1ParaC2 = {
+      "OPERACIONAL": ["VIATURA ATV FIM", "MATERIAL OPERACIONAL", "EPI", "TREINAMENTO", "APOIO OPERACIONAL"],
+      "ADMINISTRATIVO": ["VIATURA ATV MEIO", "BENS MATERIAIS"],
+      "SERVIÇO": ["OBRAS E ENGENHARIA", "SERVIÇO DE TIC", "MANUTENÇÃO DE BENS", "LOCAÇÃO", "COMPANHIAS", "SAÚDE"]
     };
+    const c1c2ParaC3 = {
+      "OPERACIONAL|||VIATURA ATV FIM": c3Operacional.slice(),
+      "OPERACIONAL|||MATERIAL OPERACIONAL": c3Operacional.slice(),
+      "OPERACIONAL|||EPI": c3Operacional.slice(),
+      "OPERACIONAL|||TREINAMENTO": c3Operacional.slice(),
+      "OPERACIONAL|||APOIO OPERACIONAL": c3Operacional.slice(),
+      "ADMINISTRATIVO|||VIATURA ATV MEIO": ["AUTOMÓVEL", "CAMINHONETE", "CAMINHÃO", "ÔNIBUS", "MICRO-ÔNIBUS", "AMBULÂNCIA"],
+      "ADMINISTRATIVO|||BENS MATERIAIS": [
+        "MATERIAL DE EXPEDIENTE", "MATERIAL DE LIMPEZA", "MATERIAL DE TIC", "MOBILIÁRIO", "ODONTO",
+        "ALIMENTAÇÃO", "ELETROELETRÔNICO", "DESSEDENTAÇÃO", "BÉLICO", "UNIFORME", "TREINAMENTO",
+        "USO NO SERVIÇO", "OBRAS E CONSTRUÇÃO", "CONSUMO"
+      ],
+      "SERVIÇO|||OBRAS E ENGENHARIA": ["SERVIÇO", "CONSTRUÇÃO"],
+      "SERVIÇO|||SERVIÇO DE TIC": ["TPEI", "TECNOLOGIAS DIVERSAS"],
+      "SERVIÇO|||MANUTENÇÃO DE BENS": ["LIMPEZA", "REPAROS"],
+      "SERVIÇO|||LOCAÇÃO": ["BENS MÓVEIS", "BENS IMÓVEIS"],
+      "SERVIÇO|||COMPANHIAS": ["FORNECIMENTO", "CORRESPONDÊNCIA"],
+      "SERVIÇO|||SAÚDE": ["EFETIVO", "ANIMAIS"]
+    };
+    const c2ParaC3 = {};
+    const c3Set = [];
+    Object.keys(c1c2ParaC3).forEach(k12 => {
+      const c2 = k12.split('|||')[1];
+      c2ParaC3[c2] = c1c2ParaC3[k12].slice();
+      c1c2ParaC3[k12].forEach(v3 => { if (!c3Set.includes(v3)) c3Set.push(v3); });
+    });
+    return {
+      classes1: ["OPERACIONAL", "ADMINISTRATIVO", "SERVIÇO"],
+      c1ParaC2: c1ParaC2,
+      c1c2ParaC3: c1c2ParaC3,
+      c2ParaC3: c2ParaC3,
+      classes3: c3Set
+    };
+  })();
 
+  // Helper compartilhado para validação condicional em cascata (Classe 1 -> Classe 2 -> Classe 3) herdada de #AUX!AO:AQ (#CAD_ITENS)
+  function obterHierarquiaClassesLocal() {
     const hServer = window._hierarquiaClassesCadItens;
-    if (hServer && hServer.classes1 && hServer.classes1.length > 0 && hServer.c1ParaC2 && Object.keys(hServer.c1ParaC2).length > 0) {
-      return hServer;
-    }
+    const temDadosServer = hServer && hServer.classes1 && hServer.classes1.length > 0 &&
+                           hServer.c1c2ParaC3 && Object.keys(hServer.c1c2ParaC3).length > 0;
 
-    // Fallback dinâmico a partir de _mapaCatalogoClassesBase (se já carregado)
-    const setC1 = new Set(["ADMINISTRATIVO", "OPERACIONAL", "SERVIÇO"]);
-    const map12 = {};
-    const map123 = {};
-    const map23 = {};
-    const setC3 = new Set();
+    // Começa pela matriz oficial de #AUX!AO:AQ e mescla quaisquer novas classes adicionadas dinamicamente na planilha
+    const classes1 = HIERARQUIA_CLASSES_OFICIAL_AUX.classes1.slice();
+    const c1ParaC2 = {};
+    const c1c2ParaC3 = {};
+    const c2ParaC3 = {};
+    const classes3 = HIERARQUIA_CLASSES_OFICIAL_AUX.classes3.slice();
 
-    Object.keys(padraoC1ParaC2).forEach(k1 => {
-      map12[k1] = new Set(padraoC1ParaC2[k1]);
+    Object.keys(HIERARQUIA_CLASSES_OFICIAL_AUX.c1ParaC2).forEach(k => {
+      c1ParaC2[k] = HIERARQUIA_CLASSES_OFICIAL_AUX.c1ParaC2[k].slice();
+    });
+    Object.keys(HIERARQUIA_CLASSES_OFICIAL_AUX.c1c2ParaC3).forEach(k => {
+      c1c2ParaC3[k] = HIERARQUIA_CLASSES_OFICIAL_AUX.c1c2ParaC3[k].slice();
+    });
+    Object.keys(HIERARQUIA_CLASSES_OFICIAL_AUX.c2ParaC3).forEach(k => {
+      c2ParaC3[k] = HIERARQUIA_CLASSES_OFICIAL_AUX.c2ParaC3[k].slice();
     });
 
-    const mapaCat = window._mapaCatalogoClassesBase || {};
-    for (const k in mapaCat) {
-      if (k.startsWith('_CLEAN_')) continue;
-      const it = mapaCat[k];
-      if (!it) continue;
-      const c1 = String(it.classe1 || '').trim().toUpperCase();
-      const c2 = String(it.classe2 || '').trim().toUpperCase();
-      const c3 = String(it.classe3 || '').trim().toUpperCase();
-      if (c1 && c1 !== 'OUTROS') setC1.add(c1);
-      if (c1 && c2 && c1 !== 'OUTROS' && c2 !== 'OUTROS') {
-        if (!map12[c1]) map12[c1] = new Set();
-        map12[c1].add(c2);
-        if (c3 && c3 !== 'OUTROS') {
-          const k12 = c1 + '|||' + c2;
-          if (!map123[k12]) map123[k12] = new Set();
-          map123[k12].add(c3);
-        }
-      }
-      if (c2 && c3 && c2 !== 'OUTROS' && c3 !== 'OUTROS') {
-        if (!map23[c2]) map23[c2] = new Set();
-        map23[c2].add(c3);
-        setC3.add(c3);
-      }
+    if (temDadosServer) {
+      (hServer.classes1 || []).forEach(c1 => { if (c1 && !classes1.includes(c1)) classes1.push(c1); });
+      Object.keys(hServer.c1ParaC2 || {}).forEach(c1 => {
+        if (!c1ParaC2[c1]) c1ParaC2[c1] = [];
+        (hServer.c1ParaC2[c1] || []).forEach(c2 => { if (c2 && !c1ParaC2[c1].includes(c2)) c1ParaC2[c1].push(c2); });
+      });
+      Object.keys(hServer.c1c2ParaC3 || {}).forEach(k12 => {
+        if (!c1c2ParaC3[k12]) c1c2ParaC3[k12] = [];
+        (hServer.c1c2ParaC3[k12] || []).forEach(c3 => { if (c3 && !c1c2ParaC3[k12].includes(c3)) c1c2ParaC3[k12].push(c3); });
+      });
+      Object.keys(hServer.c2ParaC3 || {}).forEach(c2 => {
+        if (!c2ParaC3[c2]) c2ParaC3[c2] = [];
+        (hServer.c2ParaC3[c2] || []).forEach(c3 => { if (c3 && !c2ParaC3[c2].includes(c3)) c2ParaC3[c2].push(c3); });
+      });
+      (hServer.classes3 || []).forEach(c3 => { if (c3 && !classes3.includes(c3)) classes3.push(c3); });
     }
 
-    const toSortedObj = (m) => {
-      const out = {};
-      Object.keys(m).forEach(k => { out[k] = Array.from(m[k]).sort((a, b) => a.localeCompare(b, 'pt-BR')); });
-      return out;
-    };
-
-    return {
-      classes1: Array.from(setC1).sort((a, b) => a.localeCompare(b, 'pt-BR')),
-      c1ParaC2: toSortedObj(map12),
-      c1c2ParaC3: toSortedObj(map123),
-      c2ParaC3: toSortedObj(map23),
-      classes3: Array.from(setC3).sort((a, b) => a.localeCompare(b, 'pt-BR'))
-    };
+    return { classes1, c1ParaC2, c1c2ParaC3, c2ParaC3, classes3 };
   }
 
   function configurarSelectsClassesCondicionais(selC1, selC2, selC3, c1Inicial, c2Inicial, c3Inicial) {
@@ -18580,7 +18605,7 @@ function renderizarTimelineEmElemento(dados, ids) {
         .withSuccessHandler(hRemota => {
           if (hRemota && hRemota.classes1 && hRemota.classes1.length > 0) {
             window._hierarquiaClassesCadItens = hRemota;
-            hier = hRemota;
+            hier = obterHierarquiaClassesLocal();
             if (document.body.contains(selC1)) {
               aplicarValores(selC1.value || c1Inicial, selC2.value || c2Inicial, selC3.value || c3Inicial);
             }
@@ -32819,16 +32844,17 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
 
     if (c1Key && c2Key) {
       const k12 = c1Key + '|||' + c2Key;
-      if (window._hierarquiaClassesCadItens && window._hierarquiaClassesCadItens.c1c2ParaC3 && window._hierarquiaClassesCadItens.c1c2ParaC3[k12]) {
-        listaC3 = [...window._hierarquiaClassesCadItens.c1c2ParaC3[k12]];
+      const hLocal = (typeof obterHierarquiaClassesLocal === 'function') ? obterHierarquiaClassesLocal() : null;
+      if (hLocal && hLocal.c1c2ParaC3 && hLocal.c1c2ParaC3[k12]) {
+        listaC3 = [...hLocal.c1c2ParaC3[k12]];
       }
       if (cacheDadosCadItens && cacheDadosCadItens.mapaClasses12Para3 && cacheDadosCadItens.mapaClasses12Para3[k12]) {
         cacheDadosCadItens.mapaClasses12Para3[k12].forEach(opt => {
           if (!listaC3.includes(opt)) listaC3.push(opt);
         });
       }
-      if (listaC3.length === 0 && window._hierarquiaClassesCadItens && window._hierarquiaClassesCadItens.c2ParaC3 && window._hierarquiaClassesCadItens.c2ParaC3[c2Key]) {
-        listaC3 = [...window._hierarquiaClassesCadItens.c2ParaC3[c2Key]];
+      if (listaC3.length === 0 && hLocal && hLocal.c2ParaC3 && hLocal.c2ParaC3[c2Key]) {
+        listaC3 = [...hLocal.c2ParaC3[c2Key]];
       }
     }
 
