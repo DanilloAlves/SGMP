@@ -253,6 +253,7 @@ var LISTA_CHAVES_PERMISSOES = [
   "acautelamento",
   "transferir_ome",
   "recebimento_cint",
+  "processos_compra_abertos",
   "movimentacao_estoque",
   "validar_checklist",
   "checklist_toda_ome",
@@ -277,6 +278,7 @@ var LISTA_PERMISSOES_COMANDANTE = [
   "acautelamento",
   "transferir_ome",
   "recebimento_cint",
+  "processos_compra_abertos",
   "movimentacao_estoque",
   "validar_checklist",
   "checklist_toda_ome",
@@ -649,6 +651,18 @@ function verificarPermissaoEditarMateriais(usuario) {
   var perms = padronizarPermissoesUsuario_(usuario.permissoes, perfil);
   if (Array.isArray(perms) && perms.indexOf("editar_materiais") !== -1) return true;
   if (typeof usuario.permissoes === "string" && usuario.permissoes.split(",").map(function(s){return s.trim().toLowerCase();}).indexOf("editar_materiais") !== -1) return true;
+  return false;
+}
+
+function verificarPermissaoProcessosCompra(usuario) {
+  if (!usuario) return false;
+
+  var perfil = padronizarPerfilUsuario_(usuario.perfil);
+  if (perfil === "Administrador") return true;
+
+  var perms = padronizarPermissoesUsuario_(usuario.permissoes, perfil);
+  if (Array.isArray(perms) && perms.indexOf("processos_compra_abertos") !== -1) return true;
+  if (typeof usuario.permissoes === "string" && usuario.permissoes.split(",").map(function(s){ return s.trim().toLowerCase(); }).indexOf("processos_compra_abertos") !== -1) return true;
   return false;
 }
 
@@ -8432,12 +8446,8 @@ function getProcessosAbertosPlan() {
   try {
     var usuario = null;
     try { usuario = getDadosUsuarioLogado(); } catch (e) {}
-    if (usuario && usuario.perfil) {
-      var pNorm = String(usuario.perfil).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      // Apenas Administrador tem acesso à tabela de processos de compras da DLOG
-      if (pNorm.indexOf("admin") === -1 && String(usuario.ome || "").toUpperCase() !== "DLOG") {
-        return [];
-      }
+    if (usuario && !verificarPermissaoProcessosCompra(usuario)) {
+      return [];
     }
 
     var ss = abrirPlanilhaSegura_(ID_PLANILHA_COMPRAS);
@@ -19286,15 +19296,29 @@ function atualizarUsuario(linha, novaOme, novoPerfil, novoStatus, novaSubunidade
     var statusPadronizado = String(novoStatus || "ATIVO").trim().toUpperCase();
 
     // Normaliza permissões para armazenamento em string unificada
+    var listaRecebidaPerms = [];
+    if (Array.isArray(novasPermissoes)) {
+      listaRecebidaPerms = novasPermissoes.map(function(p) { return String(p || "").trim().toLowerCase(); }).filter(Boolean);
+    } else if (novasPermissoes) {
+      listaRecebidaPerms = String(novasPermissoes).split(",").map(function(p) { return p.trim().toLowerCase(); }).filter(Boolean);
+    }
+
     var permissoesStr = "";
     if (perfilPadronizado === "Administrador") {
       permissoesStr = LISTA_CHAVES_PERMISSOES.join(",");
     } else if (perfilPadronizado === "Comandante de Unidade") {
-      permissoesStr = LISTA_PERMISSOES_COMANDANTE.join(",");
-    } else if (Array.isArray(novasPermissoes)) {
-      permissoesStr = novasPermissoes.join(",");
-    } else if (novasPermissoes) {
-      permissoesStr = String(novasPermissoes).trim();
+      var permsCmdSalvar = LISTA_PERMISSOES_COMANDANTE.slice();
+      if (ehAdmin && listaRecebidaPerms.indexOf("processos_compra_abertos") !== -1 && permsCmdSalvar.indexOf("processos_compra_abertos") === -1) {
+        permsCmdSalvar.push("processos_compra_abertos");
+      }
+      permissoesStr = permsCmdSalvar.join(",");
+    } else {
+      var permsUserSalvar = listaRecebidaPerms.slice();
+      if (!ehAdmin) {
+        // Comandante de Unidade não pode conceder permissões restritas ao Administrador (ex: processos_compra_abertos)
+        permsUserSalvar = permsUserSalvar.filter(function(p) { return p !== "processos_compra_abertos"; });
+      }
+      permissoesStr = permsUserSalvar.join(",");
     }
 
     var ultimaLinha = sheet.getLastRow();
@@ -19348,6 +19372,15 @@ function atualizarUsuario(linha, novaOme, novoPerfil, novoStatus, novaSubunidade
       // Se for Comandante, garante que a OME do militar continue na OME do Comandante
       if (!ehAdmin) {
         omePadronizada = omeLinhaAtual || omeSol;
+        // Preserva permissão processos_compra_abertos caso já tenha sido concedida anteriormente por um Administrador
+        var permsAnterioresLinha = String(todosDados[linha - 1][idxPermissoes] || "").toLowerCase().split(",").map(function(s) { return s.trim(); }).filter(Boolean);
+        if (permsAnterioresLinha.indexOf("processos_compra_abertos") !== -1) {
+          var permsAtualArr = permissoesStr ? permissoesStr.split(",").map(function(s) { return s.trim(); }).filter(Boolean) : [];
+          if (permsAtualArr.indexOf("processos_compra_abertos") === -1) {
+            permsAtualArr.push("processos_compra_abertos");
+            permissoesStr = permsAtualArr.join(",");
+          }
+        }
       }
 
       // Atualiza imediatamente a linha principal

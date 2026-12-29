@@ -3764,7 +3764,7 @@
     <!-- ABA 4: INCLUSÃO -->
     <div id="aba-cint" class="container-fluid p-0" style="display: none;">
 
-      <div class="card card-custom p-4 mb-4">
+      <div class="card card-custom p-4 mb-4" id="cardFormInclusaoCint">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <div>
             <h4 class="fw-bold mb-1 text-primary" id="tituloAbaRecebimento"><i class="fa-solid fa-circle-plus me-2"></i> Inclusão de Materiais</h4>
@@ -3993,14 +3993,20 @@
 
       <!-- TABELA DE PROCESSOS DE COMPRA EM ABERTO -->
       <div class="card card-custom p-4 mb-4" id="blocoTabelaProcessosCint" style="display: none;">
-        <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
           <h5 class="fw-bold mb-0 text-secondary d-flex align-items-center flex-wrap gap-2">
             <span><i class="fa-solid fa-list-check me-2"></i> Processos de Compra em Aberto</span>
             <span id="badgeContadorProcessosCint" class="badge rounded-pill bg-secondary ms-2 px-2 py-1 shadow-sm" style="font-size: 0.8rem; font-weight: 500;" title="Quantidade de linhas exibidas na tabela">
               <span id="contadorProcessosCint">0</span> item(ns)
             </span>
           </h5>
-          <small class="text-muted">Clique em uma linha para preencher o formulário automaticamente</small>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="input-group input-group-sm" style="width: 260px;">
+              <span class="input-group-text bg-white text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
+              <input type="text" class="form-control" id="filtroDiretoProcessosCint" placeholder="Filtrar processo, objeto ou status..." oninput="filtrarTabelaProcessosCint()">
+            </div>
+            <small class="text-muted" id="subtextoTabelaProcessosCint">Clique em uma linha para preencher o formulário automaticamente</small>
+          </div>
         </div>
         <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
           <table class="table table-hover table-sm align-middle text-nowrap">
@@ -5374,6 +5380,15 @@
       cor: "info"
     },
     {
+      id: "processos_compra_abertos",
+      nome: "Leitura de Processos de Compra em Aberto (Inclusão)",
+      descricao: "Permite visualizar e consultar a tabela de Processos de Compra em Aberto da DLOG na aba Inclusão",
+      icone: "fa-solid fa-file-invoice-dollar",
+      badgeTexto: "Proc. Compra",
+      cor: "info",
+      adminOnly: true
+    },
+    {
       id: "movimentacao_estoque",
       nome: "Movimentação / Inventário da Unidade - Resp. pela Carga",
       descricao: "Acesso à aba Movimentação para saídas, baixas e remanejamentos",
@@ -5547,6 +5562,14 @@
     return false;
   }
 
+  function podeVerProcessosCompraAbertos() {
+    return ehAdminGlobal() || (typeof temPermissao === 'function' && temPermissao('processos_compra_abertos'));
+  }
+
+  function podeAcessarAbaInclusao() {
+    return ehAdminGlobal() || (typeof temPermissao === 'function' && (temPermissao('recebimento_cint') || temPermissao('processos_compra_abertos')));
+  }
+
   window.ehAdminGlobal = ehAdminGlobal;
   window.ehComandanteGlobal = ehComandanteGlobal;
   window.ehChefeGlobal = ehChefeGlobal;
@@ -5554,6 +5577,8 @@
   window.ehAdminOuChefeGlobal = ehAdminOuChefeGlobal;
   window.podeGerenciarUsuariosGlobal = podeGerenciarUsuariosGlobal;
   window.temPermissao = temPermissao;
+  window.podeVerProcessosCompraAbertos = podeVerProcessosCompraAbertos;
+  window.podeAcessarAbaInclusao = podeAcessarAbaInclusao;
 
   let usuarioSessaoAtual = (USUARIO_INJETADO && USUARIO_INJETADO.nome) ? USUARIO_INJETADO : null;
   if (usuarioSessaoAtual && usuarioSessaoAtual.perfil) {
@@ -5869,7 +5894,7 @@
 
     const menuCintEl = document.getElementById('menu-cint');
     if (menuCintEl) {
-      menuCintEl.style.display = temPermissao('recebimento_cint') ? 'flex' : 'none';
+      menuCintEl.style.display = podeAcessarAbaInclusao() ? 'flex' : 'none';
     }
 
     const nomeOmeExibicao = obterNomeOficialOme(OME_GLOBAL);
@@ -6293,8 +6318,8 @@
         Swal.fire('Acesso Restrito', 'Apenas Administradores e Comandantes de Unidade possuem permissão para gerenciar usuários.', 'error');
         return;
       }
-      // Recebimento / Inclusão CINT: requer permissão 'recebimento_cint'
-      if (aba === 'cint' && typeof temPermissao === 'function' && !temPermissao('recebimento_cint')) {
+      // Recebimento / Inclusão CINT: requer permissão 'recebimento_cint' ou 'processos_compra_abertos'
+      if (aba === 'cint' && !podeAcessarAbaInclusao()) {
         Swal.fire('Acesso Restrito', 'Você não possui permissão para acessar o módulo de Inclusão/Recebimento.', 'warning');
         return;
       }
@@ -6373,21 +6398,25 @@
       if (typeof atualizarCabecalhoAbaRecebimento === 'function') {
         atualizarCabecalhoAbaRecebimento();
       }
-      carregarMateriaisSelectCint();
-      if (typeof carregarEstoqueChefeSetorRecebimento === 'function') {
-        carregarEstoqueChefeSetorRecebimento();
-      }
-      if (typeof carregarDoacoesPendentesRecebimento === 'function') {
-        carregarDoacoesPendentesRecebimento();
-      }
-      const perfilUser = String((typeof PERFIL_GLOBAL !== 'undefined' ? PERFIL_GLOBAL : (usuarioSessaoAtual ? usuarioSessaoAtual.perfil : "")) || "").trim().toLowerCase();
-      const omeUser = String((typeof OME_GLOBAL !== 'undefined' ? OME_GLOBAL : (usuarioSessaoAtual ? usuarioSessaoAtual.ome : "")) || "").trim().toUpperCase();
-      const perfilNorm = perfilUser.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      const ehAdmin = perfilNorm.includes("admin") && !perfilNorm.includes("chefe");
+      const ehAdmin = typeof ehAdminGlobal === 'function' ? ehAdminGlobal() : false;
+      const podeIncluirForm = ehAdmin || (typeof temPermissao === 'function' && temPermissao('recebimento_cint'));
+      const podeVerTabelaDlog = podeVerProcessosCompraAbertos();
 
-      // Regra: A tabela da DLOG (Processos de Compra em Aberto) é restrita EXCLUSIVAMENTE ao Administrador.
-      // O Chefe de Setor possui acesso total à Inclusão da sua Unidade, porém SEM acesso à tabela da DLOG.
-      const podeVerTabelaDlog = ehAdmin;
+      if (podeIncluirForm) {
+        carregarMateriaisSelectCint();
+        if (typeof carregarEstoqueChefeSetorRecebimento === 'function') {
+          carregarEstoqueChefeSetorRecebimento();
+        }
+        if (typeof carregarDoacoesPendentesRecebimento === 'function') {
+          carregarDoacoesPendentesRecebimento();
+        }
+      } else {
+        const blocoDoacoes = document.getElementById('blocoDoacoesChefeRecebimento');
+        if (blocoDoacoes) blocoDoacoes.style.display = 'none';
+      }
+
+      const cardFormInclusao = document.getElementById('cardFormInclusaoCint');
+      if (cardFormInclusao) cardFormInclusao.style.display = podeIncluirForm ? 'block' : 'none';
 
       const blocoTabelaProcessos = document.getElementById('blocoTabelaProcessosCint');
       if (blocoTabelaProcessos) blocoTabelaProcessos.style.display = podeVerTabelaDlog ? 'block' : 'none';
@@ -6395,8 +6424,8 @@
 
       const blocoNota = document.getElementById('bloco_cint_notaDist');
       const blocoBge = document.getElementById('bloco_cint_numeroBge');
-      if (blocoNota) blocoNota.style.display = podeVerTabelaDlog ? 'block' : 'none';
-      if (blocoBge) blocoBge.style.display = podeVerTabelaDlog ? 'block' : 'none';
+      if (blocoNota) blocoNota.style.display = (podeIncluirForm && podeVerTabelaDlog) ? 'block' : 'none';
+      if (blocoBge) blocoBge.style.display = (podeIncluirForm && podeVerTabelaDlog) ? 'block' : 'none';
     } else if (aba === 'acautelamento') {
       if (typeof carregarDadosAbaAcautelamento === 'function') {
         carregarDadosAbaAcautelamento();
@@ -16057,19 +16086,29 @@ function renderizarTimelineEmElemento(dados, ids) {
   }
 
   function atualizarCabecalhoAbaRecebimento() {
-    const perfilUser = String((typeof PERFIL_GLOBAL !== 'undefined' ? PERFIL_GLOBAL : (usuarioSessaoAtual ? usuarioSessaoAtual.perfil : "")) || "").trim().toLowerCase();
     const omeUser = String((typeof OME_GLOBAL !== 'undefined' ? OME_GLOBAL : (usuarioSessaoAtual ? usuarioSessaoAtual.ome : "")) || "").trim().toUpperCase();
-    const perfilNorm = perfilUser.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const ehAdmin = perfilNorm.includes("admin") && !perfilNorm.includes("chefe");
+    const ehAdmin = typeof ehAdminGlobal === 'function' ? ehAdminGlobal() : false;
+    const podeIncluirForm = ehAdmin || (typeof temPermissao === 'function' && temPermissao('recebimento_cint'));
+    const podeVerProcessos = typeof podeVerProcessosCompraAbertos === 'function' ? podeVerProcessosCompraAbertos() : ehAdmin;
 
     const tituloEl = document.getElementById('tituloAbaRecebimento');
     const subtituloEl = document.getElementById('subtituloAbaRecebimento');
     const inputProcesso = document.getElementById('cint_processo');
+    const cardFormInclusao = document.getElementById('cardFormInclusaoCint');
     const blocoTabelaProcessos = document.getElementById('blocoTabelaProcessosCint');
+    const subtextoTabelaProcessos = document.getElementById('subtextoTabelaProcessosCint');
     const blocoNota = document.getElementById('bloco_cint_notaDist');
     const blocoBge = document.getElementById('bloco_cint_numeroBge');
 
     const btnGerenc = document.getElementById('btnGerenciamentoCadastroCadItens');
+
+    if (cardFormInclusao) cardFormInclusao.style.display = podeIncluirForm ? 'block' : 'none';
+    if (blocoTabelaProcessos) blocoTabelaProcessos.style.display = podeVerProcessos ? 'block' : 'none';
+    if (subtextoTabelaProcessos) {
+      subtextoTabelaProcessos.textContent = podeIncluirForm
+        ? 'Clique em uma linha para preencher o formulário automaticamente'
+        : 'Modo de visualização dos Processos de Compra em Aberto da DLOG';
+    }
 
     if (ehAdmin) {
       if (btnGerenc) btnGerenc.style.display = 'inline-flex';
@@ -16082,25 +16121,24 @@ function renderizarTimelineEmElemento(dados, ids) {
       if (inputProcesso) {
         inputProcesso.placeholder = 'Clique na tabela abaixo ou digite...';
       }
-      if (blocoTabelaProcessos) blocoTabelaProcessos.style.display = 'block';
       if (blocoNota) blocoNota.style.display = 'block';
       if (blocoBge) blocoBge.style.display = 'block';
     } else {
-      // Chefe de Setor: Acesso à aba Inclusão garantido, porém SEM acesso à tabela da DLOG
       if (btnGerenc) btnGerenc.style.display = 'none';
       const nomeOme = omeUser ? ` (${omeUser})` : '';
       if (tituloEl) {
         tituloEl.innerHTML = `<i class="fa-solid fa-box-open me-2 text-primary"></i> Inclusão de Materiais da Unidade${nomeOme}`;
       }
       if (subtituloEl) {
-        subtituloEl.textContent = 'Aqui você deve lançar materiais adquiridos diretamente pela Unidade ou recebidos por doação.';
+        subtituloEl.textContent = podeVerProcessos
+          ? 'Lance materiais adquiridos ou recebidos por doação e consulte os Processos de Compra em Aberto da DLOG.'
+          : 'Aqui você deve lançar materiais adquiridos diretamente pela Unidade ou recebidos por doação.';
       }
       if (inputProcesso) {
-        inputProcesso.placeholder = 'Digite o número do Processo / SEI...';
+        inputProcesso.placeholder = podeVerProcessos ? 'Clique na tabela abaixo ou digite...' : 'Digite o número do Processo / SEI...';
       }
-      if (blocoTabelaProcessos) blocoTabelaProcessos.style.display = 'none';
-      if (blocoNota) blocoNota.style.display = 'none';
-      if (blocoBge) blocoBge.style.display = 'none';
+      if (blocoNota) blocoNota.style.display = (podeIncluirForm && podeVerProcessos) ? 'block' : 'none';
+      if (blocoBge) blocoBge.style.display = (podeIncluirForm && podeVerProcessos) ? 'block' : 'none';
     }
   }
 
@@ -16250,13 +16288,13 @@ function renderizarTimelineEmElemento(dados, ids) {
   window.atualizarContadorProcessosCint = atualizarContadorProcessosCint;
 
   function carregarProcessosCint() {
-    const perfilUser = String((typeof PERFIL_GLOBAL !== 'undefined' ? PERFIL_GLOBAL : (usuarioSessaoAtual ? usuarioSessaoAtual.perfil : "")) || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const ehAdmin = perfilUser.includes("admin") && !perfilUser.includes("chefe");
+    const podeVerProcessos = typeof podeVerProcessosCompraAbertos === 'function' ? podeVerProcessosCompraAbertos() : (typeof ehAdminGlobal === 'function' && ehAdminGlobal());
     const bloco = document.getElementById('blocoTabelaProcessosCint');
-    if (!ehAdmin) {
+    if (!podeVerProcessos) {
       if (bloco) bloco.style.display = 'none';
       return;
     }
+    if (bloco) bloco.style.display = 'block';
 
     const tbody = document.getElementById('corpoTabelaProcessosCint');
     if (tbody) {
@@ -16347,6 +16385,8 @@ function renderizarTimelineEmElemento(dados, ids) {
 
   function preencherDiretoDecodificado(jsonEncoded) {
     try {
+      const podeIncluirForm = (typeof ehAdminGlobal === 'function' && ehAdminGlobal()) || (typeof temPermissao === 'function' && temPermissao('recebimento_cint'));
+      if (!podeIncluirForm) return;
       const p = JSON.parse(decodeURIComponent(jsonEncoded));
       
       const numeroProcesso = p.d || ''; 
@@ -16460,10 +16500,11 @@ function renderizarTimelineEmElemento(dados, ids) {
     if (bloco && (bloco.style.display === 'none' || getComputedStyle(bloco).display === 'none')) {
       return;
     }
-    const termoProcesso = document.getElementById('cint_processo').value.toLowerCase().trim();
+    const termoProcesso = (document.getElementById('cint_processo')?.value || '').toLowerCase().trim();
     const materialSelect = document.getElementById('cint_material');
-    const termoMaterial = materialSelect ? materialSelect.value.toLowerCase().trim() : '';
-    const termoFornecedor = document.getElementById('cint_fornecedor').value.toLowerCase().trim();
+    const termoMaterial = materialSelect ? (materialSelect.value || '').toLowerCase().trim() : '';
+    const termoFornecedor = (document.getElementById('cint_fornecedor')?.value || '').toLowerCase().trim();
+    const termoDireto = (document.getElementById('filtroDiretoProcessosCint')?.value || '').toLowerCase().trim();
 
     function ehValido(val) {
       if (!val) return false;
@@ -16476,7 +16517,12 @@ function renderizarTimelineEmElemento(dados, ids) {
       const matchProc = !termoProcesso || (p.d || '').toLowerCase().includes(termoProcesso) || (p.e || '').toLowerCase().includes(termoProcesso);
       const matchMat = !termoMaterial || (p.e || '').toLowerCase().includes(termoMaterial) || (p.i || '').toLowerCase().includes(termoMaterial);
       const matchForn = !termoFornecedor || (p.i || '').toLowerCase().includes(termoFornecedor) || (p.ak || '').toLowerCase().includes(termoFornecedor);
-      return matchProc && matchMat && matchForn;
+      const matchDireto = !termoDireto ||
+        (p.d || '').toLowerCase().includes(termoDireto) ||
+        (p.e || '').toLowerCase().includes(termoDireto) ||
+        (p.i || '').toLowerCase().includes(termoDireto) ||
+        (p.ak || '').toLowerCase().includes(termoDireto);
+      return matchProc && matchMat && matchForn && matchDireto;
     });
 
     renderizarTabelaProcessosCint(filtrados);
@@ -26173,6 +26219,9 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
                 "validar_checklist", "checklist_toda_ome", "importar_exportar_excel", 
                 "abertura_chamados", "visualizar_dashboard", "base_dados"
               ];
+              if (perfilPadrao === 'Comandante de Unidade' && Array.isArray(res.value.novasPermissoes) && res.value.novasPermissoes.includes('processos_compra_abertos')) {
+                permsComandantePadrao.push('processos_compra_abertos');
+              }
               usuarioSessaoAtual.permissoes = (perfilPadrao === 'Administrador')
                 ? DEFINICAO_PERMISSOES.map(d => d.id)
                 : (perfilPadrao === 'Comandante de Unidade' ? permsComandantePadrao : res.value.novasPermissoes);
@@ -26232,9 +26281,14 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         "validar_checklist", "checklist_toda_ome", "importar_exportar_excel", 
         "abertura_chamados", "visualizar_dashboard", "base_dados"
       ];
+      const ehAdminEditando = typeof ehAdminGlobal === 'function' ? ehAdminGlobal() : false;
       checkboxes.forEach(c => {
-        c.checked = permsComandante.includes(c.value);
-        c.disabled = true;
+        if (c.value === 'processos_compra_abertos' && ehAdminEditando) {
+          c.disabled = false;
+        } else {
+          c.checked = permsComandante.includes(c.value);
+          c.disabled = true;
+        }
       });
     } else {
       if (aviso) aviso.style.display = 'none';
@@ -30184,7 +30238,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       const ehAdmin = typeof ehAdminGlobal === 'function' ? ehAdminGlobal() : false;
       const podeGerenciar = typeof podeGerenciarUsuariosGlobal === 'function' ? podeGerenciarUsuariosGlobal() : false;
       const podeMovimentacao = typeof temPermissao === 'function' ? temPermissao('movimentacao_estoque') : false;
-      const podeCint = typeof temPermissao === 'function' ? temPermissao('recebimento_cint') : false;
+      const podeCint = typeof podeAcessarAbaInclusao === 'function' ? podeAcessarAbaInclusao() : (typeof temPermissao === 'function' ? temPermissao('recebimento_cint') : false);
       
       // Trava para Base de Dados
       const ehComandante = typeof ehChefeGlobal === 'function' ? ehChefeGlobal() : false;
@@ -30231,7 +30285,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       const ehAdmin = typeof ehAdminGlobal === 'function' ? ehAdminGlobal() : perfilUser.toLowerCase().includes("admin");
       const podeGerenciar = typeof podeGerenciarUsuariosGlobal === 'function' ? podeGerenciarUsuariosGlobal() : false;
       const podeMovimentacao = typeof temPermissao === 'function' ? temPermissao('movimentacao_estoque') : false;
-      const podeCint = typeof temPermissao === 'function' ? temPermissao('recebimento_cint') : false;
+      const podeCint = typeof podeAcessarAbaInclusao === 'function' ? podeAcessarAbaInclusao() : (typeof temPermissao === 'function' ? temPermissao('recebimento_cint') : false);
       const podeCautela = typeof temPermissao === 'function' ? temPermissao('acautelamento') : false;
 
       // Esconde as opções no menu superior
@@ -30328,7 +30382,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     const podeGerenciarLocais = typeof temPermissao === 'function' ? temPermissao('gerenciar_locais') : false;
     const podeAcautelamento = typeof temPermissao === 'function' ? temPermissao('acautelamento') : false;
     const podeTransferirOme = typeof temPermissao === 'function' ? temPermissao('transferir_ome') : false;
-    const podeRecebimentoCint = typeof temPermissao === 'function' ? temPermissao('recebimento_cint') : false;
+    const podeRecebimentoCint = typeof podeAcessarAbaInclusao === 'function' ? podeAcessarAbaInclusao() : (typeof temPermissao === 'function' ? temPermissao('recebimento_cint') : false);
     const podeMovimentacaoEstoque = typeof temPermissao === 'function' ? temPermissao('movimentacao_estoque') : false;
     const podeValidarChecklist = typeof temPermissao === 'function' ? temPermissao('validar_checklist') : false;
     const podeChecklistTodaOme = typeof temPermissao === 'function' ? temPermissao('checklist_toda_ome') : false;
