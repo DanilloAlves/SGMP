@@ -2303,7 +2303,7 @@ function invalidarCacheArmazenamentoOme_(ome) {
   try {
     var omePadrao = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(ome) : (ome || "");
     if (!omePadrao) return;
-    var sufixos = ["", "_V3", "_V4", "_V5", "_V6", "_V7", "_V8", "_V9", "_V10", "_V11", "_V12", "_V13", "_V14", "_V15", "_V16", "_V17", "_V18", "_V19", "_V20", "_V21", "_V22", "_V23"];
+    var sufixos = ["", "_V3", "_V4", "_V5", "_V6", "_V7", "_V8", "_V9", "_V10", "_V11", "_V12", "_V13", "_V14", "_V15", "_V16", "_V17", "_V18", "_V19", "_V20", "_V21", "_V22", "_V23", "_V24", "_V25", "_V26"];
     var cache = CacheService.getScriptCache();
     sufixos.forEach(function(suf) {
       var chaveBase = "CACHE_ARM_COMPLETO" + suf + "_" + omePadrao.toUpperCase().replace(/[^A-Z0-9]/g, "_");
@@ -2328,8 +2328,18 @@ function carregarDadosArmazenamentoCompleto(unidadeOmega, forcarAtualizacao) {
     var omePadrao = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(unidadeOmega) : (unidadeOmega || "");
     if (!omePadrao) return { locais: [], materiais: [], vinculos: {} };
 
-    // Prefixo V5 para descarte absoluto de qualquer cache antigo e sincronização estrita BigQuery
-    var chaveBase = "CACHE_ARM_COMPLETO_V25_" + omePadrao.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+    // Ao forçar atualização, limpa também o cache de catálogo/consumo (#CAD_ITENS) para refletir mudanças imediatamente
+    if (forcarAtualizacao) {
+      if (typeof invalidarCacheCatalogoMateriais_ === 'function') {
+        invalidarCacheCatalogoMateriais_();
+      }
+      if (typeof invalidarCacheArmazenamentoOme_ === 'function') {
+        invalidarCacheArmazenamentoOme_(omePadrao);
+      }
+    }
+
+    // Prefixo V26 para descarte absoluto de cache antigo e sincronização estrita BigQuery + #CAD_ITENS
+    var chaveBase = "CACHE_ARM_COMPLETO_V26_" + omePadrao.toUpperCase().replace(/[^A-Z0-9]/g, "_");
     var cached = (!forcarAtualizacao && typeof lerDeCacheChunked_ === 'function') ? lerDeCacheChunked_(chaveBase) : null;
 
     // Se houver algum setor não identificado ou genérico (ex: "BIS"), bypass no cache
@@ -4309,6 +4319,18 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
     var mapaViaturasPorNum = {};
     var mapaFilhosPorPaiENome = {};
 
+    function normSemAcento_(txt) {
+      return String(txt || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+    }
+    function setFallback_(mapa, chave, valor) {
+      if (!chave) return;
+      mapa[chave] = valor;
+      var chaveNorm = normSemAcento_(chave);
+      if (chaveNorm && !mapa[chaveNorm]) {
+        mapa[chaveNorm] = valor;
+      }
+    }
+
     // Utiliza os locais completos já sincronizados com as viaturas operacionais (getArvoreLocais)
     var dadosArvore = (locaisPreCarregados && Array.isArray(locaisPreCarregados) && locaisPreCarregados.length > 0)
       ? locaisPreCarregados
@@ -4331,13 +4353,13 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
             return; // NÃO mapeia esse nó fantasma como destino de materiais
           }
 
-          mapaNomesLocais[nomeUpper] = idLocal;
+          setFallback_(mapaNomesLocais, nomeUpper, idLocal);
           mapaNos[idLocal] = { id: idLocal, nome: nomeUpper, idPai: idPai };
 
           // Indexa variações de viaturas (sem espaços e por número de ordem)
           if ((typeof ehViaturaLocalBackend_ === "function" && ehViaturaLocalBackend_(nomeUpper)) || linha.isViatura) {
             var nomeSemEsp = nomeUpper.replace(/\s+/g, "");
-            mapaNomesLocais[nomeSemEsp] = idLocal;
+            setFallback_(mapaNomesLocais, nomeSemEsp, idLocal);
             var mNumVtr = nomeUpper.match(/\b(\d+)\b/);
             if (mNumVtr && mNumVtr[1]) {
               mapaViaturasPorNum[mNumVtr[1].replace(/^0+/, "")] = idLocal;
@@ -4368,21 +4390,21 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
           var nNome = String(node.nome).trim().toUpperCase();
           var nNomeNormNum = nNome.replace(/\b0+(\d+)\b/g, '$1');
 
-          mapaFilhosPorPaiENome[pId + "_" + nNome] = nId;
-          mapaFilhosPorPaiENome[pId + "_" + nNome.replace(/\s+/g, "")] = nId;
-          mapaFilhosPorPaiENome[pId + "_" + nNomeNormNum] = nId;
+          setFallback_(mapaFilhosPorPaiENome, pId + "_" + nNome, nId);
+          setFallback_(mapaFilhosPorPaiENome, pId + "_" + nNome.replace(/\s+/g, ""), nId);
+          setFallback_(mapaFilhosPorPaiENome, pId + "_" + nNomeNormNum, nId);
 
           if (pNode) {
             var pNome = String(pNode.nome).trim().toUpperCase();
-            mapaFilhosPorPaiENome[pNome + "_" + nNome] = nId;
-            mapaFilhosPorPaiENome[pNome.replace(/\s+/g, "") + "_" + nNome] = nId;
-            mapaFilhosPorPaiENome[pNome + "_" + nNomeNormNum] = nId;
-            mapaCaminhos[pNome + " > " + nNome] = nId;
+            setFallback_(mapaFilhosPorPaiENome, pNome + "_" + nNome, nId);
+            setFallback_(mapaFilhosPorPaiENome, pNome.replace(/\s+/g, "") + "_" + nNome, nId);
+            setFallback_(mapaFilhosPorPaiENome, pNome + "_" + nNomeNormNum, nId);
+            setFallback_(mapaCaminhos, pNome + " > " + nNome, nId);
 
             var mPNum = pNome.match(/\b(\d+)\b/);
             if (mPNum && mPNum[1]) {
               var pNumNorm = mPNum[1].replace(/^0+/, "");
-              mapaFilhosPorPaiENome[pNumNorm + "_" + nNome] = nId;
+              setFallback_(mapaFilhosPorPaiENome, pNumNorm + "_" + nNome, nId);
             }
           }
         }
@@ -4400,14 +4422,14 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
         }
         if (partesCaminho.length > 0) {
           var camFull = partesCaminho.join(" > ");
-          mapaCaminhos[camFull] = nId;
+          setFallback_(mapaCaminhos, camFull, nId);
 
           if (partesCaminho.length > 1 && partesCaminho[0] === "SEDE") {
-            mapaCaminhos[partesCaminho.slice(1).join(" > ")] = nId;
+            setFallback_(mapaCaminhos, partesCaminho.slice(1).join(" > "), nId);
           }
 
           if (partesCaminho.length >= 2) {
-            mapaCaminhos[partesCaminho.slice(-2).join(" > ")] = nId;
+            setFallback_(mapaCaminhos, partesCaminho.slice(-2).join(" > "), nId);
           }
 
           var raizNome = partesCaminho[0];
@@ -4415,7 +4437,7 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
           if (mSiglaSub && mSiglaSub[1]) {
             var siglaSubCurta = mSiglaSub[1].trim().toUpperCase();
             var partesComSigla = [siglaSubCurta].concat(partesCaminho.slice(1));
-            mapaCaminhos[partesComSigla.join(" > ")] = nId;
+            setFallback_(mapaCaminhos, partesComSigla.join(" > "), nId);
           }
         }
       }
@@ -4487,11 +4509,16 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
 
         // 1. SE locRef ESTIVER PREENCHIDO (Compartimento, Gaveta, Bau, Porta, etc.):
         // Tem prioridade maxima ser alocado no no filho sob a viatura ou setor pai!
+        var subEfetivaNorm = normSemAcento_(subEfetiva);
+        var setRefNorm = normSemAcento_(setRef);
+        var locRefNorm = normSemAcento_(locRef);
+
         if (locRef) {
           // 1.1 Tenta achar o ID do setor/viatura pai
           var idSetorPai = "";
           if (setRef) {
-            idSetorPai = mapaNomesLocais[setRef] || mapaNomesLocais[setRef.replace(/\s+/g, "")];
+            idSetorPai = mapaNomesLocais[setRef] || mapaNomesLocais[setRefNorm] ||
+                         mapaNomesLocais[setRef.replace(/\s+/g, "")] || mapaNomesLocais[setRefNorm.replace(/\s+/g, "")];
             if (!idSetorPai && typeof ehViaturaLocalBackend_ === "function" && ehViaturaLocalBackend_(setRef)) {
               var mNumSet = setRef.match(/\b(\d+)\b/);
               if (mNumSet && mNumSet[1]) {
@@ -4502,34 +4529,49 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
 
           var locRefSemEsp = locRef.replace(/\s+/g, "");
           var locRefNormNum = locRef.replace(/\b0+(\d+)\b/g, '$1');
+          var locRefNormSemEsp = locRefNorm.replace(/\s+/g, "");
+          var locRefNormNumSemAcento = locRefNorm.replace(/\b0+(\d+)\b/g, '$1');
 
           // Busca compartimento sob o setor pai identificado
           if (idSetorPai) {
             idDestino = mapaFilhosPorPaiENome[idSetorPai + "_" + locRef] ||
+                        mapaFilhosPorPaiENome[idSetorPai + "_" + locRefNorm] ||
                         mapaFilhosPorPaiENome[idSetorPai + "_" + locRefSemEsp] ||
-                        mapaFilhosPorPaiENome[idSetorPai + "_" + locRefNormNum];
+                        mapaFilhosPorPaiENome[idSetorPai + "_" + locRefNormSemEsp] ||
+                        mapaFilhosPorPaiENome[idSetorPai + "_" + locRefNormNum] ||
+                        mapaFilhosPorPaiENome[idSetorPai + "_" + locRefNormNumSemAcento];
           }
 
           // Se nao encontrou pelo id do setor pai, busca por nome do setor pai + nome do compartimento
           if (!idDestino && setRef) {
             idDestino = mapaFilhosPorPaiENome[setRef + "_" + locRef] ||
+                        mapaFilhosPorPaiENome[setRefNorm + "_" + locRefNorm] ||
                         mapaFilhosPorPaiENome[setRef.replace(/\s+/g, "") + "_" + locRef] ||
+                        mapaFilhosPorPaiENome[setRefNorm.replace(/\s+/g, "") + "_" + locRefNorm] ||
                         mapaFilhosPorPaiENome[setRef + "_" + locRefNormNum] ||
-                        mapaCaminhos[setRef + " > " + locRef];
+                        mapaFilhosPorPaiENome[setRefNorm + "_" + locRefNormNumSemAcento] ||
+                        mapaCaminhos[setRef + " > " + locRef] ||
+                        mapaCaminhos[setRefNorm + " > " + locRefNorm];
           }
 
           // 1.2 Tenta pelo caminho hierarquico completo
           if (!idDestino) {
             if (subEfetiva && setRef) {
               idDestino = mapaCaminhos[[subEfetiva, setRef, locRef].join(" > ")] ||
-                          mapaCaminhos[[subEfetiva, setRef, locRefNormNum].join(" > ")];
+                          mapaCaminhos[[subEfetivaNorm, setRefNorm, locRefNorm].join(" > ")] ||
+                          mapaCaminhos[[subEfetiva, setRef, locRefNormNum].join(" > ")] ||
+                          mapaCaminhos[[subEfetivaNorm, setRefNorm, locRefNormNumSemAcento].join(" > ")];
             }
             if (!idDestino && setRef) {
               idDestino = mapaCaminhos[[setRef, locRef].join(" > ")] ||
-                          mapaCaminhos[[setRef, locRefNormNum].join(" > ")];
+                          mapaCaminhos[[setRefNorm, locRefNorm].join(" > ")] ||
+                          mapaCaminhos[[setRef, locRefNormNum].join(" > ")] ||
+                          mapaCaminhos[[setRefNorm, locRefNormNumSemAcento].join(" > ")];
             }
             if (!idDestino) {
-              idDestino = mapaCaminhos[locRef] || mapaNomesLocais[locRef] || mapaNomesLocais[locRefNormNum];
+              idDestino = mapaCaminhos[locRef] || mapaCaminhos[locRefNorm] ||
+                          mapaNomesLocais[locRef] || mapaNomesLocais[locRefNorm] ||
+                          mapaNomesLocais[locRefNormNum] || mapaNomesLocais[locRefNormNumSemAcento];
             }
           }
         }
@@ -4538,11 +4580,13 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
         if (!idDestino && setRef) {
           // 2.1 Tenta correspondencia precisa pelo caminho Subunidade > Setor
           if (subEfetiva) {
-            idDestino = mapaCaminhos[[subEfetiva, setRef].join(" > ")];
+            idDestino = mapaCaminhos[[subEfetiva, setRef].join(" > ")] ||
+                        mapaCaminhos[[subEfetivaNorm, setRefNorm].join(" > ")];
           }
           // 2.2 Tenta direto pelo nome do setor ou viatura
           if (!idDestino) {
-            idDestino = mapaNomesLocais[setRef] || mapaNomesLocais[setRef.replace(/\s+/g, "")];
+            idDestino = mapaNomesLocais[setRef] || mapaNomesLocais[setRefNorm] ||
+                        mapaNomesLocais[setRef.replace(/\s+/g, "")] || mapaNomesLocais[setRefNorm.replace(/\s+/g, "")];
             if (!idDestino && typeof ehViaturaLocalBackend_ === "function" && ehViaturaLocalBackend_(setRef)) {
               var mNumSet2 = setRef.match(/\b(\d+)\b/);
               if (mNumSet2 && mNumSet2[1]) {
@@ -4551,7 +4595,10 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
             }
             if (!idDestino) {
               for (var kNome in mapaNomesLocais) {
-                if (kNome === setRef || kNome.indexOf(setRef + " -") === 0 || kNome.indexOf(setRef + "-") === 0) {
+                var kNomeNorm = normSemAcento_(kNome);
+                if (kNome === setRef || kNomeNorm === setRefNorm ||
+                    kNome.indexOf(setRef + " -") === 0 || kNome.indexOf(setRef + "-") === 0 ||
+                    kNomeNorm.indexOf(setRefNorm + " -") === 0 || kNomeNorm.indexOf(setRefNorm + "-") === 0) {
                   idDestino = mapaNomesLocais[kNome];
                   break;
                 }
@@ -4562,7 +4609,8 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
 
         // 3. Fallback: se nao caiu em compartimento nem em setor/viatura, vincula a subunidade
         if (!idDestino && subEfetiva) {
-          idDestino = mapaCaminhos[subEfetiva] || mapaNomesLocais[subEfetiva];
+          idDestino = mapaCaminhos[subEfetiva] || mapaCaminhos[subEfetivaNorm] ||
+                      mapaNomesLocais[subEfetiva] || mapaNomesLocais[subEfetivaNorm];
         }
 
         // 4. Fallback final: SEDE oficial
@@ -4908,30 +4956,20 @@ function getOmesPorMateriaisSelecionados(materiais) {
 
 
 
-    var arrayFormatado = materiais.map(function(m) { 
-
-      return "'" + String(m || '').trim().replace(/'/g, "\\'") + "'"; 
-
+    var arrayFormatado = materiais.map(function(m) {
+      var norm = String(m || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+      return "'" + norm.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
     }).join(',');
 
-
-
     var sql = "SELECT UPPER(TRIM(UNIDADE)) as ome, UPPER(TRIM(OBJETO)) as material, COUNT(*) as qtd, " +
-
               "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'ECD' THEN 1 ELSE 0 END) as qtd_ecd, " +
-
               "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'SCD' THEN 1 ELSE 0 END) as qtd_scd, " +
-
               "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'ACAUTELADO' THEN 1 ELSE 0 END) as qtd_acautelado, " +
-
               "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'EXTRAVIADO' THEN 1 ELSE 0 END) as qtd_extraviado " +
-
               "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
-
-              "WHERE TRIM(OBJETO) IN (" + arrayFormatado + ") " +
-
+              "WHERE REGEXP_REPLACE(NORMALIZE(UPPER(TRIM(OBJETO)), NFD), r'\\pM', '') IN (" + arrayFormatado + ") " +
+              "  AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('BAIXADO', 'DESCARREGADO')) " +
               "GROUP BY UPPER(TRIM(UNIDADE)), UPPER(TRIM(OBJETO)) " +
-
               "ORDER BY ome ASC";
 
 
@@ -5135,11 +5173,22 @@ function invalidarCacheCatalogoMateriais_() {
         "MAPA_CATALOGO_CLASSES_DASH_V5",
         "MAPA_CATALOGO_CLASSES_DASH_V6",
         "MAPA_CATALOGO_CLASSES_DASH_V7",
-        "MAPA_MATERIAIS_CONSUMO_V2"
+        "MAPA_MATERIAIS_CONSUMO_V2",
+        "MAPA_MATERIAIS_CONSUMO_V4",
+        "MAPA_MATERIAIS_CONSUMO_V5"
       ];
       chaves.forEach(function(k) {
         try { cache.remove(k); } catch(e1) {}
         try { cache.remove(k + "_META"); } catch(e2) {}
+        try {
+          var cnt = cache.get(k + "_count");
+          if (cnt) {
+            var nC = parseInt(cnt, 10) || 0;
+            var arrC = [k + "_count"];
+            for (var cIdx = 0; cIdx < nC; cIdx++) arrC.push(k + "_" + cIdx);
+            cache.removeAll(arrC);
+          }
+        } catch(eCnt) {}
         for (var p = 0; p < 10; p++) {
           try { cache.remove(k + "_P" + p); } catch(e3) {}
         }
@@ -5504,7 +5553,7 @@ function obterMapaClassificacaoConsumo_() {
   }
 
   var cache = CacheService.getScriptCache();
-  var cachedJson = (typeof lerDeCacheChunked_ === 'function') ? lerDeCacheChunked_("MAPA_MATERIAIS_CONSUMO_V4") : null;
+  var cachedJson = (typeof lerDeCacheChunked_ === 'function') ? lerDeCacheChunked_("MAPA_MATERIAIS_CONSUMO_V5") : null;
   if (cachedJson && typeof cachedJson === 'object') {
     _cacheMapaClassificacaoConsumo = cachedJson;
     return _cacheMapaClassificacaoConsumo;
@@ -5576,7 +5625,7 @@ function obterMapaClassificacaoConsumo_() {
         if (nomeItem) {
           if (valorConsumo === "SIM" || valorConsumo === "S" || valorConsumo === "CONSUMO") {
             mapaConsumo[nomeItem] = true;
-            var cleanKey = nomeItem.replace(/[^A-Z0-9]/g, "");
+            var cleanKey = nomeItem.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
             if (cleanKey) {
               mapaConsumo["_CLEAN_" + cleanKey] = true;
             }
@@ -5590,7 +5639,7 @@ function obterMapaClassificacaoConsumo_() {
     // Cacheia por 30 minutos (1800s) chunked
     try {
       if (typeof salvarEmCacheChunked_ === 'function') {
-        salvarEmCacheChunked_("MAPA_MATERIAIS_CONSUMO_V4", mapaConsumo, 1800);
+        salvarEmCacheChunked_("MAPA_MATERIAIS_CONSUMO_V5", mapaConsumo, 1800);
       }
     } catch(eCache) {}
 
@@ -5614,7 +5663,7 @@ function ehMaterialConsumo_(nomeMaterial, mapaConsumo) {
     return true;
   }
 
-  var clean = matUpper.replace(/[^A-Z0-9]/g, "");
+  var clean = matUpper.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
   if (clean && mapaConsumo["_CLEAN_" + clean] === true) {
     return true;
   }

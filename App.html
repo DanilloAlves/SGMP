@@ -11342,9 +11342,10 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     const ome = selOme.value || selOme.getAttribute('data-value') || OME_GLOBAL;
     const locais = cacheLocaisArvore;
     
-    // Captura os filtros ativados no menu lateral para filtrar a árvore
+    // Captura os filtros ativados no menu lateral para filtrar a árvore (ignorando acentos e caixa)
+    const normalizarFiltroMat = (txt) => String(txt || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
     const checkboxes = document.querySelectorAll('.material-checkbox:checked');
-    const filtrosAtivos = Array.from(checkboxes).map(cb => cb.value.toUpperCase());
+    const filtrosAtivos = Array.from(checkboxes).map(cb => normalizarFiltroMat(cb.value));
 
     const ehAdminOuChefe = ehAdminOuChefeGlobal();
     const podeMoverArvore = (typeof temPermissao === 'function' && temPermissao('movimentar_arvore')) || ehAdminOuChefe;
@@ -11385,12 +11386,12 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
           let matsDoLocal = cacheMateriaisAtrelados[f.id] || [];
           
           if (filtrosAtivos.length > 0) {
-            matsDoLocal = matsDoLocal.filter(m => filtrosAtivos.includes(m.nome.toUpperCase()));
+            matsDoLocal = matsDoLocal.filter(m => filtrosAtivos.includes(normalizarFiltroMat(m.nome)));
           }
 
           function obterTotalItensSubarvore(noId) {
             let total = (cacheMateriaisAtrelados[noId] || []).reduce((acc, m) => {
-              if (filtrosAtivos.length > 0 && !filtrosAtivos.includes(m.nome.toUpperCase())) return acc;
+              if (filtrosAtivos.length > 0 && !filtrosAtivos.includes(normalizarFiltroMat(m.nome))) return acc;
               return acc + (parseInt(m.qtd) || 0);
             }, 0);
             const pNode = locais.find(p => String(p.id) === String(noId));
@@ -11507,12 +11508,12 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
         let matsDoLocal = cacheMateriaisAtrelados[l.id] || [];
         
         if (filtrosAtivos.length > 0) {
-          matsDoLocal = matsDoLocal.filter(m => filtrosAtivos.includes(m.nome.toUpperCase()));
+          matsDoLocal = matsDoLocal.filter(m => filtrosAtivos.includes(normalizarFiltroMat(m.nome)));
         }
 
         function obterTotalItensRaiz(noId) {
           let total = (cacheMateriaisAtrelados[noId] || []).reduce((acc, m) => {
-            if (filtrosAtivos.length > 0 && !filtrosAtivos.includes(m.nome.toUpperCase())) return acc;
+            if (filtrosAtivos.length > 0 && !filtrosAtivos.includes(normalizarFiltroMat(m.nome))) return acc;
             return acc + (parseInt(m.qtd) || 0);
           }, 0);
           const filhosDoNo = locais.filter(l => String(l.idPai) === String(noId));
@@ -12905,11 +12906,13 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     let totalExtraviadoVisao = 0;
     let totalLocaisVisao = cacheLocaisArvore.length;
 
+    const normFiltroPdf = (txt) => String(txt || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    const filtrosUpperPdf = filtrosAtivos.map(f => normFiltroPdf(f));
+
     Object.keys(cacheMateriaisAtrelados || {}).forEach(localId => {
       let mats = cacheMateriaisAtrelados[localId] || [];
       if (filtrosAtivos.length > 0) {
-        const filtrosUpper = filtrosAtivos.map(f => f.toUpperCase());
-        mats = mats.filter(m => filtrosUpper.includes(String(m.nome).toUpperCase()));
+        mats = mats.filter(m => filtrosUpperPdf.includes(normFiltroPdf(m.nome)));
       }
       mats.forEach(m => {
         totalItensVisao += (parseInt(m.qtd) || 0);
@@ -12943,8 +12946,7 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
       filhos.forEach(f => {
         let mats = cacheMateriaisAtrelados[f.id] || [];
         if (filtrosAtivos.length > 0) {
-          const filtrosUpper = filtrosAtivos.map(f => f.toUpperCase());
-          mats = mats.filter(m => filtrosUpper.includes(String(m.nome).toUpperCase()));
+          mats = mats.filter(m => filtrosUpperPdf.includes(normFiltroPdf(m.nome)));
         }
         const total = mats.reduce((acc, m) => acc + (parseInt(m.qtd) || 0), 0);
         const temMats = mats.length > 0;
@@ -12993,8 +12995,7 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     raizes.forEach(r => {
       let mats = cacheMateriaisAtrelados[r.id] || [];
       if (filtrosAtivos.length > 0) {
-        const filtrosUpper = filtrosAtivos.map(f => f.toUpperCase());
-        mats = mats.filter(m => filtrosUpper.includes(String(m.nome).toUpperCase()));
+        mats = mats.filter(m => filtrosUpperPdf.includes(normFiltroPdf(m.nome)));
       }
       const total = mats.reduce((acc, m) => acc + (parseInt(m.qtd) || 0), 0);
       const temMats = mats.length > 0;
@@ -18339,9 +18340,11 @@ function renderizarTimelineEmElemento(dados, ids) {
       lista = window.catalogoGlobal || [];
     }
 
+    const normBuscaLateral = (txt) => String(txt || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const filtroNorm = normBuscaLateral(filtro);
     const filtrados = lista.filter(m => {
       const nomeMat = (typeof m === 'object' ? (m.nome || m) : m) || '';
-      return nomeMat.toLowerCase().includes(filtro.toLowerCase());
+      return !filtroNorm || normBuscaLateral(nomeMat).includes(filtroNorm);
     });
 
     if (filtrados.length === 0) {
@@ -18349,21 +18352,23 @@ function renderizarTimelineEmElemento(dados, ids) {
       return;
     }
 
-    const marcadosAntes = Array.from(document.querySelectorAll('.material-checkbox:checked')).map(cb => String(cb.value).toUpperCase());
+    const marcadosAntes = Array.from(document.querySelectorAll('.material-checkbox:checked')).map(cb => normBuscaLateral(cb.value));
+    const escAttrLat = (txt) => String(txt || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
     let html = '';
     filtrados.forEach((m, idx) => {
       const checkboxId = `mat_check_${idx}`;
       const nomeMat = typeof m === 'object' ? (m.nome || m) : m;
+      const nomeMatAttr = escAttrLat(nomeMat);
       const totalMat = (abaLocaisAtiva && typeof m === 'object' && m.total !== undefined) ? m.total : '';
       const badgeTotal = totalMat !== '' ? `<span class="badge bg-secondary float-end" title="Quantidade em Estoque">${totalMat}</span>` : '';
-      const isChecked = marcadosAntes.includes(String(nomeMat).toUpperCase()) ? 'checked' : '';
+      const isChecked = marcadosAntes.includes(normBuscaLateral(nomeMat)) ? 'checked' : '';
 
       html += `
         <div class="form-check mb-2 pb-1 border-bottom">
-          <input class="form-check-input material-checkbox" type="checkbox" value="${nomeMat}" id="${checkboxId}" ${isChecked} onchange="if(typeof aoMarcarMaterialCheckbox === 'function') aoMarcarMaterialCheckbox()">
-          <label class="form-check-label small text-truncate d-block w-75" for="${checkboxId}" title="${nomeMat}">
-            ${nomeMat} ${badgeTotal}
+          <input class="form-check-input material-checkbox" type="checkbox" value="${nomeMatAttr}" id="${checkboxId}" ${isChecked} onchange="if(typeof aoMarcarMaterialCheckbox === 'function') aoMarcarMaterialCheckbox()">
+          <label class="form-check-label small text-truncate d-block w-75" for="${checkboxId}" title="${nomeMatAttr}">
+            ${nomeMatAttr} ${badgeTotal}
           </label>
         </div>`;
     });
