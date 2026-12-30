@@ -2553,121 +2553,6 @@
           </div>
         </div>
 
-        <!-- MODAL: PAGAMENTO DE MATERIAL DESCARTÁVEL -->
-        <div class="modal fade" id="modalPagamentoDescartavel" tabindex="-1" aria-hidden="true">
-          <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg">
-              <div class="modal-header bg-primary text-white">
-                <h5 class="modal-title fw-bold">
-                  <i class="fa-solid fa-hand-holding-medical me-2"></i> Pagamento de Material Descartável
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
-              </div>
-              <form id="formPagamentoDescartavel" onsubmit="confirmarPagamentoDescartavel(event)">
-                <div class="modal-body p-4">
-                  <input type="hidden" id="pagDesc_ome">
-                  <input type="hidden" id="pagDesc_material">
-                  <input type="hidden" id="pagDesc_maxQtd">
-
-                  <!-- Resumo do Material -->
-                  <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                    <div>
-                      <div class="text-muted small fw-semibold">Material Selecionado:</div>
-                      <div class="fw-bold text-dark fs-6" id="pagDesc_tituloMaterial">-</div>
-                      <div class="text-muted small"><i class="fa-solid fa-building-shield me-1"></i> OME: <strong id="pagDesc_tituloOme">-</strong></div>
-                    </div>
-                    <div class="text-end">
-                      <div class="text-muted small">Disponível (Armazenado)</div>
-                      <span class="badge bg-success fs-5 px-3 py-1" id="pagDesc_badgeDisp">0</span>
-                    </div>
-                  </div>
-
-                  <div class="row g-3">
-                    <!-- Quantidade -->
-                    <div class="col-md-4">
-                      <label class="form-label small fw-bold text-dark">Quantidade a Pagar <span class="text-danger">*</span></label>
-                      <input type="number" class="form-control fw-bold" id="pagDesc_quantidade" min="1" value="1" required>
-                    </div>
-
-                    <!-- Militar Recebedor -->
-                    <div class="col-md-8">
-                      <label class="form-label small fw-bold text-dark">Militar Recebedor <span class="text-danger">*</span></label>
-                      <select id="pagDesc_selectMilitar" class="form-select" required>
-                        <option value="" disabled selected>Carregando efetivo...</option>
-                      </select>
-                    </div>
-
-                    <!-- CPF Opcional -->
-                    <div class="col-md-6">
-                      <label class="form-label small fw-bold text-dark">CPF do Recebedor (Opcional)</label>
-                      <input type="text" class="form-control form-control-sm" id="pagDesc_cpfMilitar" placeholder="000.000.000-00" maxlength="14" oninput="if(typeof aplicarMascaraCpfInput === 'function') aplicarMascaraCpfInput(this);">
-                    </div>
-
-                    <!-- Emprego em Viatura? SIM / NÃO -->
-                    <div class="col-md-6">
-                      <label class="form-label small fw-bold text-dark d-block">Será empregado em Viatura? <span class="text-danger">*</span></label>
-                      <div class="btn-group w-100" role="group">
-                        <input type="radio" class="btn-check" name="pagDesc_emViatura" id="pagDesc_viaturaSim" value="SIM" checked onchange="alternarDestinoViaturaDescartavel()">
-                        <label class="btn btn-outline-primary btn-sm fw-bold" for="pagDesc_viaturaSim">
-                          <i class="fa-solid fa-truck-medical me-1"></i> SIM (Em Uso na Viatura)
-                        </label>
-                        <input type="radio" class="btn-check" name="pagDesc_emViatura" id="pagDesc_viaturaNao" value="NAO" onchange="alternarDestinoViaturaDescartavel()">
-                        <label class="btn btn-outline-secondary btn-sm fw-bold" for="pagDesc_viaturaNao">
-                          <i class="fa-solid fa-check-double me-1"></i> NÃO (Consumido)
-                        </label>
-                      </div>
-                    </div>
-
-                    <!-- Bloco Condicional: Viatura = SIM -->
-                    <div class="col-12" id="pagDesc_blocoViatura">
-                      <div class="p-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded">
-                        <div class="row g-2">
-                          <div class="col-md-7">
-                            <label class="form-label small fw-bold text-primary mb-1"><i class="fa-solid fa-truck-fast me-1"></i> Selecione a Viatura de Destino <span class="text-danger">*</span></label>
-                            <select id="pagDesc_selectViatura" class="form-select form-select-sm fw-semibold" onchange="aoMudarViaturaPagamentoDescartavel()">
-                              <option value="">Carregando viaturas da OME...</option>
-                            </select>
-                          </div>
-                          <div class="col-md-5">
-                            <label class="form-label small fw-bold text-primary mb-1"><i class="fa-solid fa-door-open me-1"></i> Compartimento / Local (Opcional)</label>
-                            <select id="pagDesc_selectLocal" class="form-select form-select-sm">
-                              <option value="">(Diretamente na Viatura)</option>
-                            </select>
-                          </div>
-                        </div>
-                        <div class="small text-primary mt-2">
-                          <i class="fa-solid fa-circle-info me-1"></i>
-                          O material passará para o status <strong>EM USO</strong>, ficará visível na <strong>Árvore de Armazenamento</strong> dentro desta viatura e aparecerá no <strong>Checklist</strong> com botão de reposição.
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Bloco Condicional: Viatura = NÃO -->
-                    <div class="col-12 d-none" id="pagDesc_blocoForaViatura">
-                      <div class="alert alert-warning py-2 px-3 mb-0 small">
-                        <i class="fa-solid fa-triangle-exclamation me-1"></i>
-                        Como não será empregado em viatura, o status deste material será alterado imediatamente para <strong>CONSUMIDO</strong>.
-                      </div>
-                    </div>
-
-                    <!-- Observação -->
-                    <div class="col-12">
-                      <label class="form-label small fw-bold text-dark">Observação / Finalidade (Opcional)</label>
-                      <input type="text" class="form-control form-control-sm" id="pagDesc_observacao" placeholder="Ex: Reposição da maleta APH, ocorrência, instrução...">
-                    </div>
-                  </div>
-                </div>
-                <div class="modal-footer bg-light">
-                  <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                  <button type="submit" class="btn btn-primary btn-sm fw-bold px-4" id="btnConfirmarPagDesc">
-                    <i class="fa-solid fa-check me-1"></i> Confirmar Pagamento
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-
         <!-- VISÃO EXCLUSIVA DO RESUMO DA ÁRVORE (SUBUNIDADES -> SETORES -> MATERIAIS) -->
         <div id="containerResumoArvoreLocais" style="display: none;">
           <!-- CARDS DE RESUMO KPI -->
@@ -4971,6 +4856,121 @@
           </div>
         </form>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PAGAMENTO DE MATERIAL DESCARTÁVEL (FILHO DIRETO DO BODY PARA EVITAR BACKDROP SOBREPOSTO) -->
+<div class="modal fade" id="modalPagamentoDescartavel" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title fw-bold">
+          <i class="fa-solid fa-hand-holding-medical me-2"></i> Pagamento de Material Descartável
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <form id="formPagamentoDescartavel" onsubmit="confirmarPagamentoDescartavel(event)">
+        <div class="modal-body p-4">
+          <input type="hidden" id="pagDesc_ome">
+          <input type="hidden" id="pagDesc_material">
+          <input type="hidden" id="pagDesc_maxQtd">
+
+          <!-- Resumo do Material -->
+          <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <div class="text-muted small fw-semibold">Material Selecionado:</div>
+              <div class="fw-bold text-dark fs-6" id="pagDesc_tituloMaterial">-</div>
+              <div class="text-muted small"><i class="fa-solid fa-building-shield me-1"></i> OME: <strong id="pagDesc_tituloOme">-</strong></div>
+            </div>
+            <div class="text-end">
+              <div class="text-muted small">Disponível (Armazenado)</div>
+              <span class="badge bg-success fs-5 px-3 py-1" id="pagDesc_badgeDisp">0</span>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <!-- Quantidade -->
+            <div class="col-md-4">
+              <label class="form-label small fw-bold text-dark">Quantidade a Pagar <span class="text-danger">*</span></label>
+              <input type="number" class="form-control fw-bold" id="pagDesc_quantidade" min="1" value="1" required>
+            </div>
+
+            <!-- Militar Recebedor -->
+            <div class="col-md-8">
+              <label class="form-label small fw-bold text-dark">Militar Recebedor <span class="text-danger">*</span></label>
+              <select id="pagDesc_selectMilitar" class="form-select" required>
+                <option value="" disabled selected>Carregando efetivo...</option>
+              </select>
+            </div>
+
+            <!-- CPF Opcional -->
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-dark">CPF do Recebedor (Opcional)</label>
+              <input type="text" class="form-control form-control-sm" id="pagDesc_cpfMilitar" placeholder="000.000.000-00" maxlength="14" oninput="if(typeof aplicarMascaraCpfInput === 'function') aplicarMascaraCpfInput(this);">
+            </div>
+
+            <!-- Emprego em Viatura? SIM / NÃO -->
+            <div class="col-md-6">
+              <label class="form-label small fw-bold text-dark d-block">Será empregado em Viatura? <span class="text-danger">*</span></label>
+              <div class="btn-group w-100" role="group">
+                <input type="radio" class="btn-check" name="pagDesc_emViatura" id="pagDesc_viaturaSim" value="SIM" checked onchange="alternarDestinoViaturaDescartavel()">
+                <label class="btn btn-outline-primary btn-sm fw-bold" for="pagDesc_viaturaSim">
+                  <i class="fa-solid fa-truck-medical me-1"></i> SIM (Em Uso na Viatura)
+                </label>
+                <input type="radio" class="btn-check" name="pagDesc_emViatura" id="pagDesc_viaturaNao" value="NAO" onchange="alternarDestinoViaturaDescartavel()">
+                <label class="btn btn-outline-secondary btn-sm fw-bold" for="pagDesc_viaturaNao">
+                  <i class="fa-solid fa-check-double me-1"></i> NÃO (Consumido)
+                </label>
+              </div>
+            </div>
+
+            <!-- Bloco Condicional: Viatura = SIM -->
+            <div class="col-12" id="pagDesc_blocoViatura">
+              <div class="p-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded">
+                <div class="row g-2">
+                  <div class="col-md-7">
+                    <label class="form-label small fw-bold text-primary mb-1"><i class="fa-solid fa-truck-fast me-1"></i> Selecione a Viatura de Destino <span class="text-danger">*</span></label>
+                    <select id="pagDesc_selectViatura" class="form-select form-select-sm fw-semibold" onchange="aoMudarViaturaPagamentoDescartavel()">
+                      <option value="">Carregando viaturas da OME...</option>
+                    </select>
+                  </div>
+                  <div class="col-md-5">
+                    <label class="form-label small fw-bold text-primary mb-1"><i class="fa-solid fa-door-open me-1"></i> Compartimento / Local (Opcional)</label>
+                    <select id="pagDesc_selectLocal" class="form-select form-select-sm">
+                      <option value="">(Diretamente na Viatura)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="small text-primary mt-2">
+                  <i class="fa-solid fa-circle-info me-1"></i>
+                  O material passará para o status <strong>EM USO</strong>, ficará visível na <strong>Árvore de Armazenamento</strong> dentro desta viatura e aparecerá no <strong>Checklist</strong> com botão de reposição.
+                </div>
+              </div>
+            </div>
+
+            <!-- Bloco Condicional: Viatura = NÃO -->
+            <div class="col-12 d-none" id="pagDesc_blocoForaViatura">
+              <div class="alert alert-warning py-2 px-3 mb-0 small">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                Como não será empregado em viatura, o status deste material será alterado imediatamente para <strong>CONSUMIDO</strong>.
+              </div>
+            </div>
+
+            <!-- Observação -->
+            <div class="col-12">
+              <label class="form-label small fw-bold text-dark">Observação / Finalidade (Opcional)</label>
+              <input type="text" class="form-control form-control-sm" id="pagDesc_observacao" placeholder="Ex: Reposição da maleta APH, ocorrência, instrução...">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary btn-sm fw-bold px-4" id="btnConfirmarPagDesc">
+            <i class="fa-solid fa-check me-1"></i> Confirmar Pagamento
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -9000,6 +9000,9 @@
 
     const modalEl = document.getElementById('modalPagamentoDescartavel');
     if (modalEl && typeof bootstrap !== 'undefined') {
+      if (modalEl.parentNode !== document.body) {
+        document.body.appendChild(modalEl);
+      }
       modalPagamentoDescartavelInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
       modalPagamentoDescartavelInstance.show();
     }
