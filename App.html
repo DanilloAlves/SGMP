@@ -3913,7 +3913,11 @@
               <select class="form-select" id="cint_status">
                 <option value="ECD">Em condição de uso (ECD)</option>
                 <option value="SCD">Sem condição de uso (SCD)</option>
+                <option value="ARMAZENADO" id="opt_cint_status_armazenado" hidden>Armazenado (Material Descartável)</option>
               </select>
+              <div id="avisoDescartavelCint" class="form-text text-success fw-semibold d-none mt-1" style="font-size: 0.76rem;">
+                <i class="fa-solid fa-box-open me-1"></i> Material Descartável identificado automaticamente — será cadastrado com status <strong>ARMAZENADO</strong>.
+              </div>
             </div>
 
             <div class="col-md-6">
@@ -16485,10 +16489,48 @@ function renderizarTimelineEmElemento(dados, ids) {
     }
   }
 
+  // Cache e detecção automática de Materiais Descartáveis na aba Inclusão
+  let cacheDescartaveisCatalogoSet = new Set();
+  let cacheDescartaveisCleanSet = new Set();
+
+  function ehMaterialDescartavelFrontend(nomeMaterial) {
+    if (!nomeMaterial) return false;
+    const upper = String(nomeMaterial).trim().toUpperCase();
+    if (cacheDescartaveisCatalogoSet.has(upper)) return true;
+    const clean = upper.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
+    return Boolean(clean && cacheDescartaveisCleanSet.has(clean));
+  }
+
+  function atualizarIndicadorDescartavelCint() {
+    const selMat = document.getElementById("cint_material");
+    const selStatus = document.getElementById("cint_status");
+    const optArm = document.getElementById("opt_cint_status_armazenado");
+    const aviso = document.getElementById("avisoDescartavelCint");
+    if (!selStatus) return;
+
+    const matVal = selMat ? selMat.value : "";
+    const ehDesc = ehMaterialDescartavelFrontend(matVal);
+
+    if (ehDesc) {
+      if (optArm) optArm.hidden = false;
+      selStatus.value = "ARMAZENADO";
+      selStatus.disabled = true;
+      selStatus.classList.add("bg-success", "bg-opacity-10", "border-success", "text-success", "fw-bold");
+      if (aviso) aviso.classList.remove("d-none");
+    } else {
+      if (optArm) optArm.hidden = true;
+      selStatus.disabled = false;
+      selStatus.classList.remove("bg-success", "bg-opacity-10", "border-success", "text-success", "fw-bold");
+      if (selStatus.value === "ARMAZENADO") selStatus.value = "ECD";
+      if (aviso) aviso.classList.add("d-none");
+    }
+  }
+
   // Monitora alterações no select2 de material da aba Recebimento
   $(document).on("change", "#cint_material", function() {
     atualizarContadorEstoqueChefe();
     atualizarIndicadorViaturaCint();
+    atualizarIndicadorDescartavelCint();
     const matNome = document.getElementById("cint_material") ? document.getElementById("cint_material").value : "";
     atualizarListasCondicionadasMaterialCint(matNome);
   });
@@ -16515,6 +16557,7 @@ function renderizarTimelineEmElemento(dados, ids) {
           }).off("select2:select.chefe change.chefe").on("select2:select.chefe change.chefe", function() {
             atualizarContadorEstoqueChefe();
             atualizarIndicadorViaturaCint();
+            atualizarIndicadorDescartavelCint();
             const matVal = document.getElementById("cint_material") ? document.getElementById("cint_material").value : "";
             atualizarListasCondicionadasMaterialCint(matVal);
           });
@@ -16536,6 +16579,22 @@ function renderizarTimelineEmElemento(dados, ids) {
             atualizarIndicadorViaturaCint();
           })
           .getListaNomesViaturasCatalogo();
+
+        // Pré-carrega cache de materiais descartáveis do catálogo oficial (#CAD_ITENS)
+        google.script.run
+          .withSuccessHandler(listaDesc => {
+            cacheDescartaveisCatalogoSet = new Set();
+            cacheDescartaveisCleanSet = new Set();
+            (listaDesc || []).forEach(nome => {
+              const up = String(nome || '').trim().toUpperCase();
+              if (!up) return;
+              cacheDescartaveisCatalogoSet.add(up);
+              const cl = up.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
+              if (cl) cacheDescartaveisCleanSet.add(cl);
+            });
+            atualizarIndicadorDescartavelCint();
+          })
+          .getListaNomesDescartaveisCatalogo();
       })
       .getMateriaisPlanilhaCompras();
   }
@@ -16994,7 +17053,7 @@ function renderizarTimelineEmElemento(dados, ids) {
       unidadeMedida: document.getElementById('cint_unidadeMedida') ? document.getElementById('cint_unidadeMedida').value.trim() : 'UND',
       fornecedor: document.getElementById('cint_fornecedor').value.trim(),
       contato: document.getElementById('cint_contato').value.trim(),
-      statusCondicao: document.getElementById('cint_status').value,
+      statusCondicao: ehMaterialDescartavelFrontend(document.getElementById('cint_material').value.trim()) ? 'ARMAZENADO' : document.getElementById('cint_status').value,
       marca: document.getElementById('cint_marca').value.trim(),
       modelo: document.getElementById('cint_modelo').value.trim(),
       tipo: document.getElementById('cint_tipo') ? document.getElementById('cint_tipo').value.trim() : '',
@@ -17490,7 +17549,15 @@ function renderizarTimelineEmElemento(dados, ids) {
     if (selectUnd) selectUnd.value = 'UND';
 
     const selectStatus = document.getElementById('cint_status');
-    if (selectStatus) selectStatus.value = 'ECD';
+    if (selectStatus) {
+      selectStatus.disabled = false;
+      selectStatus.classList.remove("bg-success", "bg-opacity-10", "border-success", "text-success", "fw-bold");
+      selectStatus.value = 'ECD';
+    }
+    const optArmReset = document.getElementById('opt_cint_status_armazenado');
+    if (optArmReset) optArmReset.hidden = true;
+    const avisoDescReset = document.getElementById('avisoDescartavelCint');
+    if (avisoDescReset) avisoDescReset.classList.add('d-none');
 
     // Limpa o select2 de Material
     if (window.jQuery && $.fn.select2) {

@@ -5646,7 +5646,7 @@ function obterMapaClassificacaoConsumo_() {
         if (colMat === 3 && (hNorm.includes("objeto") || hNorm.includes("material") || hNorm.includes("descri"))) {
           colMat = c + 1;
         }
-        if (hNorm === "consumo" || hNorm.includes("consumo")) {
+        if (hNorm === "consumo" || hNorm.includes("consumo") || hNorm.includes("descartavel")) {
           colConsumo = c + 1;
         }
       }
@@ -5668,7 +5668,8 @@ function obterMapaClassificacaoConsumo_() {
         }
 
         if (nomeItem) {
-          if (valorConsumo === "SIM" || valorConsumo === "S" || valorConsumo === "CONSUMO") {
+          var valConsNorm = valorConsumo.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+          if (valConsNorm === "SIM" || valConsNorm === "S" || valConsNorm === "CONSUMO" || valConsNorm === "DESCARTAVEL") {
             mapaConsumo[nomeItem] = true;
             var cleanKey = nomeItem.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z0-9]/g, "");
             if (cleanKey) {
@@ -5714,6 +5715,26 @@ function ehMaterialConsumo_(nomeMaterial, mapaConsumo) {
   }
 
   return false;
+}
+
+/**
+ * Retorna a lista de nomes oficiais dos Materiais Descartáveis do catálogo (#CAD_ITENS)
+ * para identificação automática imediata na tela de Inclusão (status 'ARMAZENADO').
+ */
+function getListaNomesDescartaveisCatalogo() {
+  try {
+    var mapa = obterMapaClassificacaoConsumo_();
+    var nomes = [];
+    for (var k in mapa) {
+      if (mapa[k] === true && k.indexOf("_CLEAN_") !== 0) {
+        nomes.push(k);
+      }
+    }
+    return nomes;
+  } catch (err) {
+    console.error("Erro em getListaNomesDescartaveisCatalogo: " + err.message);
+    return [];
+  }
 }
 
 /**
@@ -8910,9 +8931,12 @@ function confirmarRecebimentoCINT(dadosRecebimento) {
       }
     }
 
+    var ehDescartavelRec = (typeof ehMaterialConsumo_ === 'function' && ehMaterialConsumo_(dadosRecebimento.material));
+    var statusFinalRec = ehDescartavelRec ? "ARMAZENADO" : String(dadosRecebimento.statusCondicao || "ECD").trim();
+
     var dadosEntrada = {
       material: dadosRecebimento.material,
-      statusConservacao: dadosRecebimento.statusCondicao || "ECD",
+      statusConservacao: statusFinalRec,
       quantidade: dadosRecebimento.quantidadeRecebida,
       seiCompra: dadosRecebimento.numeroProcesso,
       unidade: unidadeFinal,
@@ -8962,7 +8986,7 @@ function confirmarRecebimentoCINT(dadosRecebimento) {
       String(dadosRecebimento.marca || "").trim(),
       modeloComSeries,
       parseInt(dadosRecebimento.quantidadeRecebida, 10) || 0,
-      String(dadosRecebimento.statusCondicao || "ECD").trim(),
+      statusFinalRec,
       String(dadosRecebimento.linkFoto || "").trim(),
       usuario.email,
       String(dadosRecebimento.tipo || "").trim(),
