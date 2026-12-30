@@ -29224,8 +29224,8 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     .header h4 { margin: 0; font-size: 9.5px; color: #0f172a; text-transform: uppercase; }
     .info-box { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; background: #f8fafc; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 4px; margin-bottom: 8px; font-size: 9px; gap: 8px; }
     .mes-badge { background: #991b1b; color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 10px; text-transform: uppercase; }
-    .setor-titulo { background: #7f1d1d; color: #fff; padding: 4px 8px; font-weight: bold; font-size: 10px; border-radius: 3px 3px 0 0; margin-top: 8px; }
-    .local-titulo { background: #f1f5f9; border: 1px solid #94a3b8; border-bottom: none; padding: 3px 8px; font-weight: bold; font-size: 9px; color: #0f172a; }
+    .setor-titulo { background: #7f1d1d; color: #fff; padding: 4px 8px; font-weight: bold; font-size: 10px; border-radius: 3px 3px 0 0; margin-top: 8px; page-break-after: avoid; break-after: avoid; }
+    .local-titulo { background: #f1f5f9; border: 1px solid #94a3b8; border-bottom: none; padding: 3px 8px; font-weight: bold; font-size: 9px; color: #0f172a; page-break-after: avoid; break-after: avoid; }
     table.mensal-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 10px; }
     table.mensal-tbl thead { display: table-header-group; }
     table.mensal-tbl tr { page-break-inside: avoid; break-inside: avoid; }
@@ -29329,8 +29329,8 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     let totTipos = 0;
     let totEcd = 0;
     grupos.forEach(g => {
-      let htmlSet = `<div style="margin-top: 14px; margin-bottom: 18px; page-break-inside: avoid;">
-        <div style="background-color: #7f1d1d; color: #ffffff; padding: 6px 10px; font-weight: bold; font-size: 11px; border-radius: 4px 4px 0 0;">SETOR / VIATURA: ${escPrint(g.setor)}</div>`;
+      let htmlSet = `<div style="margin-top: 12px; margin-bottom: 14px;">
+        <div style="background-color: #7f1d1d; color: #ffffff; padding: 6px 10px; font-weight: bold; font-size: 11px; border-radius: 4px 4px 0 0; page-break-after: avoid; break-after: avoid;">SETOR / VIATURA: ${escPrint(g.setor)}</div>`;
       g.locais.forEach(loc => {
         let subEcd = 0;
         let linhas = '';
@@ -29349,9 +29349,9 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
             <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; background: #e8f5e9; font-weight: bold;">${m.ecd > 0 ? m.ecd : '0'}</td>
           </tr>`;
         });
-        htmlSet += `<div style="margin-top: 8px; margin-bottom: 12px; page-break-inside: avoid;">
-          <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; border-bottom: none; padding: 5px 8px; font-weight: bold; font-size: 10px; color: #1e293b;">Compartimento / Local: ${escPrint(loc.local)}</div>
-          <table style="width: 100%; border-collapse: collapse; font-size: 9.5px;">
+        htmlSet += `<div style="margin-top: 8px; margin-bottom: 10px;">
+          <div style="background-color: #f1f5f9; border: 1px solid #cbd5e1; border-bottom: none; padding: 5px 8px; font-weight: bold; font-size: 10px; color: #1e293b; page-break-after: avoid; break-after: avoid;">Compartimento / Local: ${escPrint(loc.local)}</div>
+          <table class="tbl-checklist-padrao" style="width: 100%; border-collapse: collapse; font-size: 9.5px;">
             <thead><tr style="background-color: #e2e8f0; color: #334155;">
               <th style="width: 30px; border: 1px solid #cbd5e1; padding: 4px; text-align: center;">#</th>
               <th style="border: 1px solid #cbd5e1; padding: 4px; text-align: left;">Material (Descrição Agrupada)</th>
@@ -29388,6 +29388,9 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     .kpi-card { flex: 1; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px; text-align: center; background: #fff; }
     .kpi-card .val { font-size: 14px; font-weight: bold; }
     .kpi-card .lbl { font-size: 8.5px; text-transform: uppercase; color: #64748b; font-weight: bold; }
+    table.tbl-checklist-padrao thead { display: table-header-group; }
+    table.tbl-checklist-padrao tfoot { display: table-row-group; }
+    table.tbl-checklist-padrao tr { page-break-inside: avoid; break-inside: avoid; }
     @media print { body { margin: 5mm; } }
   </style>
 </head>
