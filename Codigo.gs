@@ -15481,6 +15481,15 @@ function transferirItensDiretoPorIds(dados) {
 }
 
 // Busca Posto/Grad (Col B), Matrícula (Col E) e Nome (Col F) da tabela Peculio, cruzando com Logins e BigQuery para obter CPF
+function normalizarNomeProprioSemAcento_(txt) {
+  return String(txt || "")
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .toUpperCase();
+}
+
 function getListaMilitarPeculio() {
   try {
     var ss = abrirPlanilhaSegura_(ID_PLANILHA_AUXILIAR);
@@ -15490,7 +15499,7 @@ function getListaMilitarPeculio() {
     var mapaCpfPorNome = {};
     var mapaCpfPorMatricula = {};
 
-    // 1. Mapeia CPFs da base de Logins (Planilha de Usuários)
+    // 1. Mapeia CPFs da base de Logins (Planilha de Usuários) desconsiderando acentuação
     try {
       var ssUser = abrirPlanilhaSegura_(ID_PLANILHA_USUARIOS);
       var sheetLogins = ssUser.getSheetByName(ABA_USUARIOS);
@@ -15502,9 +15511,11 @@ function getListaMilitarPeculio() {
         for (var u = 1; u < dadosLogins.length; u++) {
           var cpfL = String(dadosLogins[u][idxCpfL] || "").trim().replace(/\D/g, '');
           var nomeL = String(dadosLogins[u][idxNomeL] || "").trim().toUpperCase();
+          var nomeLNorm = normalizarNomeProprioSemAcento_(nomeL);
           if (cpfL.length === 10) cpfL = "0" + cpfL;
           if (cpfL.length === 11 && nomeL) {
             mapaCpfPorNome[nomeL] = cpfL;
+            if (nomeLNorm) mapaCpfPorNome[nomeLNorm] = cpfL;
           }
         }
       }
@@ -15512,7 +15523,7 @@ function getListaMilitarPeculio() {
       console.warn("Aviso ao mapear CPFs de logins: " + eLog.message);
     }
 
-    // 2. Mapeia CPFs históricos gravados no BigQuery (tb_Estoque e tb_Log)
+    // 2. Mapeia CPFs históricos gravados no BigQuery (tb_Estoque e tb_Log) desconsiderando acentuação
     try {
       var sqlCpf = "SELECT DISTINCT UPPER(TRIM(SE_ACAUTELADO_NOME_COMPLETO)) as NOME, REGEXP_REPLACE(SE_ACAUTELADO_CPF, r'\\D', '') as CPF " +
                    "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
@@ -15526,10 +15537,12 @@ function getListaMilitarPeculio() {
         resCpf.rows.forEach(function(r) {
           var f = r.f || [];
           var n = String((f[0] && f[0].v) || "").trim().toUpperCase();
+          var nNorm = normalizarNomeProprioSemAcento_(n);
           var c = String((f[1] && f[1].v) || "").trim().replace(/\D/g, '');
           if (c.length === 10) c = "0" + c;
-          if (n && c.length === 11 && !mapaCpfPorNome[n]) {
-            mapaCpfPorNome[n] = c;
+          if (n && c.length === 11) {
+            if (!mapaCpfPorNome[n]) mapaCpfPorNome[n] = c;
+            if (nNorm && !mapaCpfPorNome[nNorm]) mapaCpfPorNome[nNorm] = c;
           }
         });
       }
@@ -15559,9 +15572,10 @@ function getListaMilitarPeculio() {
       var matLimpa = matricula.replace(/\D/g, '');
       var nomeCompleto = String(dados[i][5] || "").trim();
       var nomeUp = nomeCompleto.toUpperCase();
+      var nomeNorm = normalizarNomeProprioSemAcento_(nomeCompleto);
 
-      // Procura CPF: 1º por matrícula, 2º por nome, 3º na coluna identificada de CPF no Pecúlio, 4º varredura na linha
-      var cpfDetectado = (matLimpa && mapaCpfPorMatricula[matLimpa]) || mapaCpfPorNome[nomeUp] || "";
+      // Procura CPF: 1º por matrícula, 2º por nome (com ou sem acentos), 3º na coluna identificada de CPF no Pecúlio, 4º varredura na linha
+      var cpfDetectado = (matLimpa && mapaCpfPorMatricula[matLimpa]) || mapaCpfPorNome[nomeUp] || mapaCpfPorNome[nomeNorm] || "";
       if (!cpfDetectado && idxCpfPec !== -1) {
         var cPec = String(dados[i][idxCpfPec] || "").trim().replace(/\D/g, '');
         if (cPec.length === 10) cPec = "0" + cPec;
@@ -15742,9 +15756,10 @@ function cadastrarPessoaCivil(dados) {
 function buscarCpfMilitar(nome, matricula) {
   try {
     var nomeUp = String(nome || "").trim().toUpperCase();
+    var nomeNorm = normalizarNomeProprioSemAcento_(nome);
     var matClean = String(matricula || "").trim().replace(/\D/g, '');
 
-    // 1. Busca na planilha de Logins
+    // 1. Busca na planilha de Logins (desconsiderando acentos no nome próprio)
     try {
       var ssUser = abrirPlanilhaSegura_(ID_PLANILHA_USUARIOS);
       var sheetLogins = ssUser.getSheetByName(ABA_USUARIOS);
@@ -15753,22 +15768,31 @@ function buscarCpfMilitar(nome, matricula) {
         var cab = dadosLogins[0] || [];
         var idxCpf = cab.indexOf("CPF"); if (idxCpf === -1) idxCpf = 1;
         var idxNome = cab.indexOf("Nome"); if (idxNome === -1) idxNome = 2;
+        var cpfParcial = "";
         for (var i = 1; i < dadosLogins.length; i++) {
-          var n = String(dadosLogins[i][idxNome] || "").trim().toUpperCase();
+          var nNorm = normalizarNomeProprioSemAcento_(dadosLogins[i][idxNome]);
           var c = String(dadosLogins[i][idxCpf] || "").trim().replace(/\D/g, '');
           if (c.length === 10) c = "0" + c;
-          if (c.length === 11 && (n === nomeUp || n.includes(nomeUp) || nomeUp.includes(n))) {
-            return c;
+          if (c.length === 11 && nomeNorm && nNorm) {
+            if (nNorm === nomeNorm) {
+              return c;
+            }
+            if (!cpfParcial && nNorm.length >= 6 && nomeNorm.length >= 6 && (nNorm.indexOf(nomeNorm) !== -1 || nomeNorm.indexOf(nNorm) !== -1)) {
+              cpfParcial = c;
+            }
           }
         }
+        if (cpfParcial) return cpfParcial;
       }
     } catch (eLog) {}
 
-    // 2. Busca no BigQuery
-    if (nomeUp) {
+    // 2. Busca no BigQuery (normalizando acentos e espaços múltiplos no nome)
+    if (nomeNorm) {
       try {
+        var nomeNormSql = nomeNorm.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
         var sql = "SELECT REGEXP_REPLACE(SE_ACAUTELADO_CPF, r'\\D', '') as CPF FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
-                  "WHERE UPPER(TRIM(SE_ACAUTELADO_NOME_COMPLETO)) = '" + nomeUp.replace(/'/g, "\\'") + "' AND SE_ACAUTELADO_CPF IS NOT NULL " +
+                  "WHERE REGEXP_REPLACE(REGEXP_REPLACE(NORMALIZE(UPPER(TRIM(SE_ACAUTELADO_NOME_COMPLETO)), NFD), r'\\pM', ''), r'\\s+', ' ') = '" + nomeNormSql + "' " +
+                  "  AND SE_ACAUTELADO_CPF IS NOT NULL " +
                   "LIMIT 1";
         var res = executarConsultaBigQuerySegura(sql);
         if (res.rows && res.rows.length > 0 && res.rows[0].f && res.rows[0].f[0].v) {
@@ -15778,7 +15802,8 @@ function buscarCpfMilitar(nome, matricula) {
         }
 
         var sqlLog = "SELECT REGEXP_REPLACE(CPF, r'\\D', '') as CPF FROM `" + PROJECT_ID + "." + DATASET_ID + ".tb_Log` " +
-                     "WHERE UPPER(TRIM(NOME)) = '" + nomeUp.replace(/'/g, "\\'") + "' AND CPF IS NOT NULL " +
+                     "WHERE REGEXP_REPLACE(REGEXP_REPLACE(NORMALIZE(UPPER(TRIM(NOME)), NFD), r'\\pM', ''), r'\\s+', ' ') = '" + nomeNormSql + "' " +
+                     "  AND CPF IS NOT NULL " +
                      "LIMIT 1";
         var resLog = executarConsultaBigQuerySegura(sqlLog);
         if (resLog.rows && resLog.rows.length > 0 && resLog.rows[0].f && resLog.rows[0].f[0].v) {
@@ -15789,16 +15814,16 @@ function buscarCpfMilitar(nome, matricula) {
       } catch (eBq) {}
     }
 
-    // 3. Busca na aba Pecúlio
+    // 3. Busca na aba Pecúlio (desconsiderando acentos)
     try {
       var ssAux = abrirPlanilhaSegura_(ID_PLANILHA_AUXILIAR);
       var sheetPeculio = ssAux.getSheetByName("Peculio");
       if (sheetPeculio && sheetPeculio.getLastRow() > 1) {
         var dadosPec = sheetPeculio.getDataRange().getValues();
         for (var p = 1; p < dadosPec.length; p++) {
-          var nPec = String(dadosPec[p][5] || "").trim().toUpperCase();
+          var nPecNorm = normalizarNomeProprioSemAcento_(dadosPec[p][5]);
           var mPec = String(dadosPec[p][4] || "").trim().replace(/\D/g, '');
-          var match = (nomeUp && nPec === nomeUp) || (matClean && mPec === matClean);
+          var match = (nomeNorm && nPecNorm === nomeNorm) || (matClean && mPec === matClean);
           if (match) {
             for (var c = 0; c < dadosPec[p].length; c++) {
               if (c === 4) continue;
@@ -15806,6 +15831,20 @@ function buscarCpfMilitar(nome, matricula) {
               if (cP.length === 10) cP = "0" + cP;
               if (cP.length === 11) return cP;
             }
+          }
+        }
+      }
+
+      // 4. Fallback na aba Civis (desconsiderando acentos)
+      var sheetCivis = ssAux.getSheetByName("Civis");
+      if (sheetCivis && sheetCivis.getLastRow() > 1 && nomeNorm) {
+        var dadosCiv = sheetCivis.getDataRange().getValues();
+        for (var cv = 1; cv < dadosCiv.length; cv++) {
+          var nCivNorm = normalizarNomeProprioSemAcento_(dadosCiv[cv][1]);
+          if (nCivNorm === nomeNorm) {
+            var cCiv = String(dadosCiv[cv][2] || "").trim().replace(/\D/g, '');
+            if (cCiv.length === 10) cCiv = "0" + cCiv;
+            if (cCiv.length === 11) return cCiv;
           }
         }
       }
@@ -16557,13 +16596,15 @@ function getItensAcauteladosAtuais(omeUsuario, perfilUsuario, omeFiltroAdmin) {
     var sheetPeculio = ssAux.getSheetByName("Peculio");
     var dadosPeculio = (sheetPeculio && sheetPeculio.getLastRow() > 1) ? sheetPeculio.getDataRange().getValues() : [];
     
-    // Cria um mapa de Nome -> Matricula
+    // Cria um mapa de Nome -> Matricula (com chave exata e sem acentos)
     var mapaMatricula = {};
     for (var p = 1; p < dadosPeculio.length; p++) {
       var nomePec = String(dadosPeculio[p][5] || "").trim().toUpperCase(); // Coluna F (Nome)
+      var nomePecNorm = normalizarNomeProprioSemAcento_(nomePec);
       var matPec = String(dadosPeculio[p][4] || "").trim();               // Coluna E (Matrícula)
       if (nomePec && matPec) {
         mapaMatricula[nomePec] = matPec;
+        if (nomePecNorm) mapaMatricula[nomePecNorm] = matPec;
       }
     }
 
@@ -16572,9 +16613,10 @@ function getItensAcauteladosAtuais(omeUsuario, perfilUsuario, omeFiltroAdmin) {
     rows.forEach(function(r) {
       var nomeMilitarBanco = String(r.f[6].v || "").trim();
       var nomeUp = nomeMilitarBanco.toUpperCase();
+      var nomeNorm = normalizarNomeProprioSemAcento_(nomeMilitarBanco);
       
-      // Procura a matrícula correspondente no mapa do Pecúlio
-      var matriculaEncontrada = mapaMatricula[nomeUp] || "";
+      // Procura a matrícula correspondente no mapa do Pecúlio (desconsiderando acentos)
+      var matriculaEncontrada = mapaMatricula[nomeUp] || mapaMatricula[nomeNorm] || "";
       var cpfOuInfoBanco = String(r.f[7].v || "").trim();
 
       // Monta o texto final da Matrícula/CPF

@@ -21041,7 +21041,19 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         selectMilitar.innerHTML = htmlOpts;
         if (window.jQuery && $.fn.select2) {
           if (!$(selectMilitar).data('select2')) {
-            $(selectMilitar).select2({ theme: 'bootstrap-5', width: '100%', dropdownParent:$('#aba-acautelamento') });
+            const normSemAcentoSelect = (txt) => String(txt || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toUpperCase();
+            $(selectMilitar).select2({
+              theme: 'bootstrap-5',
+              width: '100%',
+              dropdownParent: $('#aba-acautelamento'),
+              matcher: function(params, data) {
+                if (!params.term || !String(params.term).trim()) return data;
+                if (typeof data.text === 'undefined') return null;
+                const termoNorm = normSemAcentoSelect(params.term);
+                const textoNorm = normSemAcentoSelect(data.text);
+                return textoNorm.indexOf(termoNorm) !== -1 ? data : null;
+              }
+            });
           }
           $(selectMilitar).off('change.cautela select2:select.cautela').on('change.cautela select2:select.cautela', function() {
             aoSelecionarMilitarCautela();
@@ -21473,10 +21485,11 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
       }
     }
 
-    // 3. Tenta localizar no cache global da lista de militares carregada da OME/Pecúlio
+    // 3. Tenta localizar no cache global da lista de militares carregada da OME/Pecúlio (desconsiderando acentos)
     if (!cpf && window.cacheMilitaresCautelaGlobal && Array.isArray(window.cacheMilitaresCautelaGlobal)) {
-      const nomeSel = String(sel.value || opt.value || '').trim().toUpperCase();
-      const mMatch = window.cacheMilitaresCautelaGlobal.find(m => String(m.nome || '').trim().toUpperCase() === nomeSel);
+      const normNomeMilitar = (txt) => String(txt || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toUpperCase();
+      const nomeSelNorm = normNomeMilitar(sel.value || opt.value || '');
+      const mMatch = window.cacheMilitaresCautelaGlobal.find(m => normNomeMilitar(m.nome) === nomeSelNorm);
       if (mMatch && mMatch.cpf) {
         cpf = String(mMatch.cpf).trim().replace(/\D/g, '');
       }
