@@ -2279,7 +2279,8 @@
           </li>
           <li class="nav-item ms-2">
             <button class="nav-link fw-bold py-1 px-3 text-dark" id="subtab-armazenamento-cons-btn" onclick="alternarVisaoEstoqueLocais('consumo')">
-              <i class="fa-solid fa-boxes-stacked me-1"></i> Materiais de Consumo
+              <i class="fa-solid fa-box-open me-1"></i> Materiais Descartáveis
+              <span class="badge bg-success ms-1 d-none" id="badgeTotalDescartaveisDisp">0</span>
               <span class="badge bg-danger ms-1 d-none" id="badgeTotalCriticosConsumo">0</span>
             </button>
           </li>
@@ -2442,40 +2443,65 @@
           </div>
         </div>
 
-        <!-- VISÃO EXCLUSIVA DE MATERIAIS DE CONSUMO (MESMA ABA) -->
+        <!-- VISÃO EXCLUSIVA DE MATERIAIS DESCARTÁVEIS (Armazenado -> Em Uso -> Consumido) -->
         <div id="containerConsumoLocais" style="display: none;">
+          <!-- BANNER EXPLICATIVO DO FLUXO -->
+          <div class="alert alert-light border shadow-sm py-2 px-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="small text-secondary">
+              <i class="fa-solid fa-arrows-spin text-primary me-2"></i>
+              <strong>Fluxo de Materiais Descartáveis:</strong>
+              <span class="badge bg-success bg-opacity-10 text-success border border-success ms-1">1. Armazenado</span>
+              <i class="fa-solid fa-arrow-right mx-1 text-muted"></i>
+              <span class="badge bg-primary bg-opacity-10 text-primary border border-primary">2. Em Uso (Viatura / Checklist)</span>
+              <i class="fa-solid fa-arrow-right mx-1 text-muted"></i>
+              <span class="badge bg-secondary bg-opacity-10 text-secondary border">3. Consumido</span>
+            </div>
+            <span class="text-muted small"><i class="fa-solid fa-circle-info me-1 text-primary"></i> Use <strong>Pagar Material</strong> para destinar a uma viatura (<em>Em Uso</em>) ou consumo imediato (<em>Consumido</em>).</span>
+          </div>
+
           <!-- CARDS DE RESUMO KPI -->
           <div class="row g-3 mb-4" id="cardsResumoConsumo">
-            <div class="col-md-4">
-              <div class="card border-0 shadow-sm p-3 bg-light d-flex flex-row align-items-center gap-3">
-                <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
-                  <i class="fa-solid fa-box-open fs-4"></i>
+            <div class="col-xl-3 col-md-6">
+              <div class="card border-0 shadow-sm p-3 bg-light d-flex flex-row align-items-center gap-3 h-100">
+                <div class="rounded-circle bg-dark bg-opacity-10 text-dark p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                  <i class="fa-solid fa-boxes-stacked fs-4"></i>
                 </div>
                 <div>
-                  <div class="text-muted small fw-semibold">Tipos de Materiais de Consumo</div>
+                  <div class="text-muted small fw-semibold">Tipos de Descartáveis</div>
                   <div class="fs-4 fw-bold text-dark" id="kpiTiposConsumo">0</div>
                 </div>
               </div>
             </div>
-            <div class="col-md-4">
-              <div class="card border-0 shadow-sm p-3 bg-light d-flex flex-row align-items-center gap-3">
-                <div class="rounded-circle bg-info bg-opacity-10 text-info p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
-                  <i class="fa-solid fa-cubes-stacked fs-4"></i>
+            <div class="col-xl-3 col-md-6">
+              <div class="card border-0 shadow-sm p-3 bg-light d-flex flex-row align-items-center gap-3 h-100">
+                <div class="rounded-circle bg-success bg-opacity-10 text-success p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                  <i class="fa-solid fa-warehouse fs-4"></i>
                 </div>
                 <div>
-                  <div class="text-muted small fw-semibold">Qtd. Acumulada Recebida</div>
-                  <div class="fs-4 fw-bold text-dark" id="kpiQtdAcumuladaConsumo">0</div>
+                  <div class="text-muted small fw-semibold">Armazenado (Disponível)</div>
+                  <div class="fs-4 fw-bold text-success" id="kpiDescartaveisArmazenado">0</div>
                 </div>
               </div>
             </div>
-            <div class="col-md-4">
-              <div class="card border-0 shadow-sm p-3 bg-light d-flex flex-row align-items-center gap-3">
-                <div class="rounded-circle bg-danger bg-opacity-10 text-danger p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
-                  <i class="fa-solid fa-triangle-exclamation fs-4"></i>
+            <div class="col-xl-3 col-md-6">
+              <div class="card border-0 shadow-sm p-3 bg-light d-flex flex-row align-items-center gap-3 h-100">
+                <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                  <i class="fa-solid fa-truck-medical fs-4"></i>
                 </div>
                 <div>
-                  <div class="text-muted small fw-semibold">Itens em Nível Crítico</div>
-                  <div class="fs-4 fw-bold text-danger" id="kpiCriticosConsumo">0</div>
+                  <div class="text-muted small fw-semibold">Em Uso (Viaturas)</div>
+                  <div class="fs-4 fw-bold text-primary" id="kpiDescartaveisEmUso">0</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+              <div class="card border-0 shadow-sm p-3 bg-light d-flex flex-row align-items-center gap-3 h-100">
+                <div class="rounded-circle bg-secondary bg-opacity-10 text-secondary p-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                  <i class="fa-solid fa-check-double fs-4"></i>
+                </div>
+                <div>
+                  <div class="text-muted small fw-semibold">Consumido</div>
+                  <div class="fs-4 fw-bold text-secondary" id="kpiDescartaveisConsumido">0</div>
                 </div>
               </div>
             </div>
@@ -2486,42 +2512,159 @@
             <div class="d-flex align-items-center gap-2 flex-grow-1" style="max-width: 450px;">
               <div class="input-group input-group-sm">
                 <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
-                <input type="text" class="form-control" id="filtroTabelaConsumo" placeholder="Buscar material de consumo..." oninput="filtrarTabelaConsumo()">
+                <input type="text" class="form-control" id="filtroTabelaConsumo" placeholder="Buscar material descartável..." oninput="filtrarTabelaConsumo()">
               </div>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
               <div class="btn-group btn-group-sm" role="group">
                 <button type="button" class="btn btn-outline-secondary active" id="btnFiltroConsumoTodos" onclick="aplicarFiltroStatusConsumo('todos')">Todos</button>
-                <button type="button" class="btn btn-outline-danger" id="btnFiltroConsumoCriticos" onclick="aplicarFiltroStatusConsumo('criticos')"><i class="fa-solid fa-triangle-exclamation me-1"></i> Apenas Críticos</button>
-                <button type="button" class="btn btn-outline-success" id="btnFiltroConsumoNormais" onclick="aplicarFiltroStatusConsumo('normais')"><i class="fa-solid fa-circle-check me-1"></i> Normais</button>
+                <button type="button" class="btn btn-outline-success" id="btnFiltroConsumoArmazenado" onclick="aplicarFiltroStatusConsumo('armazenado')"><i class="fa-solid fa-warehouse me-1"></i> Armazenado</button>
+                <button type="button" class="btn btn-outline-primary" id="btnFiltroConsumoEmUso" onclick="aplicarFiltroStatusConsumo('em_uso')"><i class="fa-solid fa-truck-medical me-1"></i> Em Uso</button>
+                <button type="button" class="btn btn-outline-secondary" id="btnFiltroConsumoConsumido" onclick="aplicarFiltroStatusConsumo('consumido')"><i class="fa-solid fa-check-double me-1"></i> Consumido</button>
               </div>
-              <button class="btn btn-outline-secondary btn-sm" onclick="recarregarMateriaisConsumoOme()" title="Atualizar lista">
-                <i class="fa-solid fa-rotate"></i>
+              <button class="btn btn-outline-primary btn-sm fw-bold shadow-sm" onclick="recarregarMateriaisConsumoOme()" title="Atualizar lista de descartáveis">
+                <i class="fa-solid fa-rotate me-1"></i> Atualizar
               </button>
             </div>
           </div>
 
-          <!-- TABELA DE MATERIAIS DE CONSUMO -->
+          <!-- TABELA DE MATERIAIS DESCARTÁVEIS -->
           <div class="table-responsive border rounded bg-white shadow-sm">
             <table class="table table-hover align-middle mb-0" id="tabelaMateriaisConsumo">
               <thead class="table-light">
                 <tr class="small text-secondary">
                   <th style="width: 45px;" class="text-center">#</th>
-                  <th>Material de Consumo</th>
-                  <th style="width: 150px;" class="text-center">Qtd. Acumulada Recebida</th>
-                  <th style="width: 160px;" class="text-center">Status no Estoque</th>
-                  <th style="width: 220px;" class="text-center">Sinalização / Ação</th>
-                  <th style="width: 220px;">Última Atualização</th>
+                  <th>Material Descartável</th>
+                  <th style="width: 120px;" class="text-center">Armazenado</th>
+                  <th style="width: 120px;" class="text-center">Em Uso</th>
+                  <th style="width: 120px;" class="text-center">Consumido</th>
+                  <th style="width: 90px;" class="text-center">Total</th>
+                  <th style="width: 240px;" class="text-center">Pagamento / Ações</th>
                 </tr>
               </thead>
               <tbody id="corpoTabelaConsumo">
                 <tr>
-                  <td colspan="6" class="text-center py-4 text-muted">
-                    <i class="fa-solid fa-spinner fa-spin me-2"></i> Carregando materiais de consumo da OME...
+                  <td colspan="7" class="text-center py-4 text-muted">
+                    <i class="fa-solid fa-spinner fa-spin me-2"></i> Carregando materiais descartáveis da OME...
                   </td>
                 </tr>
               </tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- MODAL: PAGAMENTO DE MATERIAL DESCARTÁVEL -->
+        <div class="modal fade" id="modalPagamentoDescartavel" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+              <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold">
+                  <i class="fa-solid fa-hand-holding-medical me-2"></i> Pagamento de Material Descartável
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+              </div>
+              <form id="formPagamentoDescartavel" onsubmit="confirmarPagamentoDescartavel(event)">
+                <div class="modal-body p-4">
+                  <input type="hidden" id="pagDesc_ome">
+                  <input type="hidden" id="pagDesc_material">
+                  <input type="hidden" id="pagDesc_maxQtd">
+
+                  <!-- Resumo do Material -->
+                  <div class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <div>
+                      <div class="text-muted small fw-semibold">Material Selecionado:</div>
+                      <div class="fw-bold text-dark fs-6" id="pagDesc_tituloMaterial">-</div>
+                      <div class="text-muted small"><i class="fa-solid fa-building-shield me-1"></i> OME: <strong id="pagDesc_tituloOme">-</strong></div>
+                    </div>
+                    <div class="text-end">
+                      <div class="text-muted small">Disponível (Armazenado)</div>
+                      <span class="badge bg-success fs-5 px-3 py-1" id="pagDesc_badgeDisp">0</span>
+                    </div>
+                  </div>
+
+                  <div class="row g-3">
+                    <!-- Quantidade -->
+                    <div class="col-md-4">
+                      <label class="form-label small fw-bold text-dark">Quantidade a Pagar <span class="text-danger">*</span></label>
+                      <input type="number" class="form-control fw-bold" id="pagDesc_quantidade" min="1" value="1" required>
+                    </div>
+
+                    <!-- Militar Recebedor -->
+                    <div class="col-md-8">
+                      <label class="form-label small fw-bold text-dark">Militar Recebedor <span class="text-danger">*</span></label>
+                      <select id="pagDesc_selectMilitar" class="form-select" required>
+                        <option value="" disabled selected>Carregando efetivo...</option>
+                      </select>
+                    </div>
+
+                    <!-- CPF Opcional -->
+                    <div class="col-md-6">
+                      <label class="form-label small fw-bold text-dark">CPF do Recebedor (Opcional)</label>
+                      <input type="text" class="form-control form-control-sm" id="pagDesc_cpfMilitar" placeholder="000.000.000-00" maxlength="14" oninput="if(typeof aplicarMascaraCpfInput === 'function') aplicarMascaraCpfInput(this);">
+                    </div>
+
+                    <!-- Emprego em Viatura? SIM / NÃO -->
+                    <div class="col-md-6">
+                      <label class="form-label small fw-bold text-dark d-block">Será empregado em Viatura? <span class="text-danger">*</span></label>
+                      <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="pagDesc_emViatura" id="pagDesc_viaturaSim" value="SIM" checked onchange="alternarDestinoViaturaDescartavel()">
+                        <label class="btn btn-outline-primary btn-sm fw-bold" for="pagDesc_viaturaSim">
+                          <i class="fa-solid fa-truck-medical me-1"></i> SIM (Em Uso na Viatura)
+                        </label>
+                        <input type="radio" class="btn-check" name="pagDesc_emViatura" id="pagDesc_viaturaNao" value="NAO" onchange="alternarDestinoViaturaDescartavel()">
+                        <label class="btn btn-outline-secondary btn-sm fw-bold" for="pagDesc_viaturaNao">
+                          <i class="fa-solid fa-check-double me-1"></i> NÃO (Consumido)
+                        </label>
+                      </div>
+                    </div>
+
+                    <!-- Bloco Condicional: Viatura = SIM -->
+                    <div class="col-12" id="pagDesc_blocoViatura">
+                      <div class="p-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded">
+                        <div class="row g-2">
+                          <div class="col-md-7">
+                            <label class="form-label small fw-bold text-primary mb-1"><i class="fa-solid fa-truck-fast me-1"></i> Selecione a Viatura de Destino <span class="text-danger">*</span></label>
+                            <select id="pagDesc_selectViatura" class="form-select form-select-sm fw-semibold" onchange="aoMudarViaturaPagamentoDescartavel()">
+                              <option value="">Carregando viaturas da OME...</option>
+                            </select>
+                          </div>
+                          <div class="col-md-5">
+                            <label class="form-label small fw-bold text-primary mb-1"><i class="fa-solid fa-door-open me-1"></i> Compartimento / Local (Opcional)</label>
+                            <select id="pagDesc_selectLocal" class="form-select form-select-sm">
+                              <option value="">(Diretamente na Viatura)</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="small text-primary mt-2">
+                          <i class="fa-solid fa-circle-info me-1"></i>
+                          O material passará para o status <strong>EM USO</strong>, ficará visível na <strong>Árvore de Armazenamento</strong> dentro desta viatura e aparecerá no <strong>Checklist</strong> com botão de reposição.
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Bloco Condicional: Viatura = NÃO -->
+                    <div class="col-12 d-none" id="pagDesc_blocoForaViatura">
+                      <div class="alert alert-warning py-2 px-3 mb-0 small">
+                        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                        Como não será empregado em viatura, o status deste material será alterado imediatamente para <strong>CONSUMIDO</strong>.
+                      </div>
+                    </div>
+
+                    <!-- Observação -->
+                    <div class="col-12">
+                      <label class="form-label small fw-bold text-dark">Observação / Finalidade (Opcional)</label>
+                      <input type="text" class="form-control form-control-sm" id="pagDesc_observacao" placeholder="Ex: Reposição da maleta APH, ocorrência, instrução...">
+                    </div>
+                  </div>
+                </div>
+                <div class="modal-footer bg-light">
+                  <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                  <button type="submit" class="btn btn-primary btn-sm fw-bold px-4" id="btnConfirmarPagDesc">
+                    <i class="fa-solid fa-check me-1"></i> Confirmar Pagamento
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
 
@@ -4731,6 +4874,9 @@
                 <option value="SCD">SCD (Sem uso)</option>
                 <option value="EXTRAVIADO">Extraviado</option>
                 <option value="ACAUTELADO">Acautelado</option>
+                <option value="ARMAZENADO">Armazenado (Descartável)</option>
+                <option value="EM USO">Em Uso (Descartável)</option>
+                <option value="CONSUMIDO">Consumido (Descartável)</option>
               </select>
             </div>
             <div class="col-md-3">
@@ -4846,6 +4992,9 @@
                 <option value="">(Não alterar)</option>
                 <option value="ECD">ECD (Em uso)</option><option value="SCD">Sem condição de uso</option>
                 <option value="EXTRAVIADO">Extraviado</option><option value="ACAUTELADO">Acautelado</option>
+                <option value="ARMAZENADO">Armazenado (Descartável)</option>
+                <option value="EM USO">Em Uso (Descartável)</option>
+                <option value="CONSUMIDO">Consumido (Descartável)</option>
               </select>
             </div>
             <div class="col-md-4">
@@ -5093,10 +5242,10 @@
                     <input type="text" id="cadItens_inputEFisco" class="form-control form-control-sm text-uppercase" placeholder="EX: 123456-7">
                   </div>
                   <div class="col-md-2">
-                    <label class="form-label small fw-bold mb-1">Material Consumo?:</label>
+                    <label class="form-label small fw-bold mb-1">Material Descartável?:</label>
                     <select id="cadItens_inputConsumo" class="form-select form-select-sm fw-semibold">
                       <option value="NÃO" selected>NÃO (Permanente / Carga)</option>
-                      <option value="SIM">SIM (Consumo)</option>
+                      <option value="SIM">SIM (Descartável)</option>
                     </select>
                   </div>
 
@@ -6755,6 +6904,12 @@
   // ALERTA DE MATERIAIS DE CONSUMO EM NÍVEL CRÍTICO NA VISÃO GERAL
   // =========================================================================
   function carregarAlertaConsumoCriticoVisaoGeral(tentativa = 1) {
+    // O fluxo antigo de Nível Crítico de Consumo foi substituído pelo fluxo de Materiais Descartáveis
+    const _blocoAdminDesc = document.getElementById('blocoAlertaConsumoCriticoAdmin');
+    const _blocoChefeDesc = document.getElementById('blocoAlertaConsumoCriticoChefe');
+    if (_blocoAdminDesc) _blocoAdminDesc.style.display = 'none';
+    if (_blocoChefeDesc) _blocoChefeDesc.style.display = 'none';
+    return;
     const perfilNorm = (PERFIL_GLOBAL || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const omeNorm = (OME_GLOBAL || "").trim().toUpperCase();
     const ehCorporativo = perfilNorm.includes("admin") || omeNorm === "DLOG" || omeNorm === "CINT";
@@ -8512,7 +8667,13 @@
     }
   }
 
-  function carregarMateriaisConsumoOme(forcar) {
+  // =========================================================================
+  // GESTÃO DE MATERIAIS DESCARTÁVEIS (Armazenado -> Em Uso -> Consumido)
+  // =========================================================================
+  let cacheLocaisViaturasDescartavel = [];
+  let modalPagamentoDescartavelInstance = null;
+
+  function carregarMateriaisDescartaveisOme(forcar) {
     const selOme = document.getElementById('selectOmeArvore');
     const perfilNorm = (PERFIL_GLOBAL || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const omeNorm = (OME_GLOBAL || "").trim().toUpperCase();
@@ -8530,19 +8691,18 @@
 
     if (!podeVerTodasOmes && !omeAtual) {
       if (tbody) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Selecione uma Unidade (OME) acima para visualizar os materiais de consumo.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">Selecione uma Unidade (OME) acima para visualizar os materiais descartáveis.</td></tr>';
       }
-      atualizarKpisConsumo([], 0, 0);
-      atualizarBadgeCriticosConsumoUI(0);
+      atualizarKpisDescartaveis({ totalTipos: 0, totalArmazenado: 0, totalEmUso: 0, totalConsumido: 0 });
       return;
     }
 
     const msgCarregando = ehTodasOmes
-      ? 'Carregando materiais de consumo de todas as OMEs...'
-      : `Carregando materiais de consumo da unidade ${omeAtual}...`;
+      ? 'Carregando materiais descartáveis de todas as OMEs...'
+      : `Carregando materiais descartáveis da unidade ${omeAtual}...`;
 
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="${ehTodasOmes ? 7 : 6}" class="text-center py-4 text-muted">
+      tbody.innerHTML = `<tr><td colspan="${ehTodasOmes ? 8 : 7}" class="text-center py-4 text-muted">
         <i class="fa-solid fa-spinner fa-spin me-2"></i> ${msgCarregando}
       </td></tr>`;
     }
@@ -8551,92 +8711,82 @@
       .withSuccessHandler(function(res) {
         if (res && res.sucesso) {
           dadosConsumoOmeAtual = res.materiais || [];
-          const resumo = res.resumo || { totalTipos: 0, totalCriticos: 0, totalQtdAcumulada: 0 };
-          atualizarKpisConsumo(dadosConsumoOmeAtual, resumo.totalQtdAcumulada, resumo.totalCriticos);
-          atualizarBadgeCriticosConsumoUI(resumo.totalCriticos);
-          renderizarTabelaConsumo();
+          const resumo = res.resumo || { totalTipos: 0, totalArmazenado: 0, totalEmUso: 0, totalConsumido: 0 };
+          atualizarKpisDescartaveis(resumo);
+          renderizarTabelaDescartaveis();
         } else {
           if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="${ehTodasOmes ? 7 : 6}" class="text-center py-4 text-danger"><i class="fa-solid fa-circle-exclamation me-2"></i> ${res && res.erro ? res.erro : 'Falha ao buscar materiais de consumo.'}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${ehTodasOmes ? 8 : 7}" class="text-center py-4 text-danger"><i class="fa-solid fa-circle-exclamation me-2"></i> ${res && res.erro ? res.erro : 'Falha ao buscar materiais descartáveis.'}</td></tr>`;
           }
         }
       })
       .withFailureHandler(function(err) {
-        console.error("Erro ao carregar materiais de consumo:", err);
+        console.error("Erro ao carregar materiais descartáveis:", err);
         if (tbody) {
-          tbody.innerHTML = `<tr><td colspan="${ehTodasOmes ? 7 : 6}" class="text-center py-4 text-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i> Falha na sincronização: ${err.message || err}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="${ehTodasOmes ? 8 : 7}" class="text-center py-4 text-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i> Falha na sincronização: ${err.message || err}</td></tr>`;
         }
       })
-      .getMateriaisConsumoOme(ehTodasOmes ? "TODAS" : omeAtual);
+      .getMateriaisDescartaveisOme(ehTodasOmes ? "TODAS" : omeAtual);
+  }
+
+  // Aliases de retrocompatibilidade para chamadas internas da aba Armazenamento
+  function carregarMateriaisConsumoOme(forcar) {
+    carregarMateriaisDescartaveisOme(forcar);
   }
 
   function recarregarMateriaisConsumoOme() {
-    carregarMateriaisConsumoOme(true);
+    carregarMateriaisDescartaveisOme(true);
   }
 
   function atualizarBadgeCriticosConsumo(ome) {
-    const perfilNorm = (PERFIL_GLOBAL || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-    const omeNorm = (OME_GLOBAL || "").trim().toUpperCase();
-    const podeVerTodasOmes = perfilNorm.includes("admin") || omeNorm === "DLOG" || omeNorm === "CINT";
-
-    let omeConsulta = ome;
-    if (!omeConsulta) {
-      if (podeVerTodasOmes) {
-        omeConsulta = "TODAS";
-      } else {
-        omeConsulta = OME_GLOBAL || "";
-      }
-    }
-    if (!omeConsulta) return;
-
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (res && res.sucesso && res.resumo) {
-          atualizarBadgeCriticosConsumoUI(res.resumo.totalCriticos);
-        }
-      })
-      .withFailureHandler(function(err) {
-        console.warn("Aviso ao atualizar badge de consumo:", err);
-      })
-      .getMateriaisConsumoOme(omeConsulta);
+    const badgeCrit = document.getElementById('badgeTotalCriticosConsumo');
+    if (badgeCrit) badgeCrit.classList.add('d-none');
   }
 
   function atualizarBadgeCriticosConsumoUI(totalCriticos) {
     const badge = document.getElementById('badgeTotalCriticosConsumo');
-    if (!badge) return;
-    if (totalCriticos > 0) {
-      badge.innerText = totalCriticos;
-      badge.classList.remove('d-none');
-    } else {
-      badge.classList.add('d-none');
-    }
+    if (badge) badge.classList.add('d-none');
   }
 
-  function atualizarKpisConsumo(itens, totalQtd, totalCriticos) {
-    const kpiTipos = document.getElementById('kpiTiposConsumo');
-    const kpiQtd = document.getElementById('kpiQtdAcumuladaConsumo');
-    const kpiCrit = document.getElementById('kpiCriticosConsumo');
+  function atualizarKpisDescartaveis(resumo) {
+    const elTipos = document.getElementById('kpiTiposConsumo');
+    const elArm = document.getElementById('kpiDescartaveisArmazenado');
+    const elUso = document.getElementById('kpiDescartaveisEmUso');
+    const elCons = document.getElementById('kpiDescartaveisConsumido');
+    const badgeDisp = document.getElementById('badgeTotalDescartaveisDisp');
 
-    if (kpiTipos) kpiTipos.innerText = (itens || []).length;
-    if (kpiQtd) kpiQtd.innerText = (totalQtd || 0).toLocaleString('pt-BR');
-    if (kpiCrit) kpiCrit.innerText = totalCriticos || 0;
+    if (elTipos) elTipos.innerText = (resumo && resumo.totalTipos) ? resumo.totalTipos : 0;
+    if (elArm) elArm.innerText = (resumo && resumo.totalArmazenado ? resumo.totalArmazenado : 0).toLocaleString('pt-BR');
+    if (elUso) elUso.innerText = (resumo && resumo.totalEmUso ? resumo.totalEmUso : 0).toLocaleString('pt-BR');
+    if (elCons) elCons.innerText = (resumo && resumo.totalConsumido ? resumo.totalConsumido : 0).toLocaleString('pt-BR');
+    if (badgeDisp) {
+      const disp = (resumo && resumo.totalArmazenado) ? resumo.totalArmazenado : 0;
+      if (disp > 0) {
+        badgeDisp.innerText = disp;
+        badgeDisp.classList.remove('d-none');
+      } else {
+        badgeDisp.classList.add('d-none');
+      }
+    }
   }
 
   function aplicarFiltroStatusConsumo(status) {
     filtroConsumoStatusAtual = status;
     const btnTodos = document.getElementById('btnFiltroConsumoTodos');
-    const btnCriticos = document.getElementById('btnFiltroConsumoCriticos');
-    const btnNormais = document.getElementById('btnFiltroConsumoNormais');
+    const btnArm = document.getElementById('btnFiltroConsumoArmazenado');
+    const btnUso = document.getElementById('btnFiltroConsumoEmUso');
+    const btnCons = document.getElementById('btnFiltroConsumoConsumido');
 
     if (btnTodos) btnTodos.classList.toggle('active', status === 'todos');
-    if (btnCriticos) btnCriticos.classList.toggle('active', status === 'criticos');
-    if (btnNormais) btnNormais.classList.toggle('active', status === 'normais');
+    if (btnArm) btnArm.classList.toggle('active', status === 'armazenado');
+    if (btnUso) btnUso.classList.toggle('active', status === 'em_uso');
+    if (btnCons) btnCons.classList.toggle('active', status === 'consumido');
 
-    renderizarTabelaConsumo();
+    renderizarTabelaDescartaveis();
   }
 
   function filtrarTabelaConsumo() {
-    renderizarTabelaConsumo();
+    renderizarTabelaDescartaveis();
   }
 
   function escapeHtmlConsumo(str) {
@@ -8649,7 +8799,7 @@
       .replace(/'/g, '&#039;');
   }
 
-  function renderizarTabelaConsumo() {
+  function renderizarTabelaDescartaveis() {
     const tbody = document.getElementById('corpoTabelaConsumo');
     if (!tbody) return;
 
@@ -8667,90 +8817,97 @@
         <tr class="small text-secondary">
           <th style="width: 45px;" class="text-center">#</th>
           ${thOme}
-          <th>Material de Consumo</th>
-          <th style="width: 150px;" class="text-center">Qtd. Acumulada Recebida</th>
-          <th style="width: 160px;" class="text-center">Status no Estoque</th>
-          <th style="width: 220px;" class="text-center">Sinalização / Ação</th>
-          <th style="width: 220px;">Última Atualização</th>
+          <th>Material Descartável</th>
+          <th style="width: 120px;" class="text-center">Armazenado</th>
+          <th style="width: 120px;" class="text-center">Em Uso</th>
+          <th style="width: 120px;" class="text-center">Consumido</th>
+          <th style="width: 90px;" class="text-center">Total</th>
+          <th style="width: 240px;" class="text-center">Pagamento / Ações</th>
         </tr>
       `;
     }
 
     const inputBusca = document.getElementById('filtroTabelaConsumo');
-    const termoBusca = (inputBusca ? inputBusca.value : '').trim().toLowerCase();
+    const normBusca = (t) => String(t || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const termoBusca = normBusca(inputBusca ? inputBusca.value : '');
 
-    let lista = dadosConsumoOmeAtual.filter(function(item) {
-      const matchTexto = !termoBusca || 
-        (item.material && item.material.toLowerCase().includes(termoBusca)) || 
-        (item.ome && item.ome.toLowerCase().includes(termoBusca)) || 
-        (item.codEfisco && item.codEfisco.toLowerCase().includes(termoBusca)) ||
-        (item.descricao && item.descricao.toLowerCase().includes(termoBusca));
+    let lista = (dadosConsumoOmeAtual || []).filter(function(item) {
+      const matchTexto = !termoBusca ||
+        normBusca(item.material).includes(termoBusca) ||
+        normBusca(item.ome).includes(termoBusca) ||
+        normBusca(item.codEfisco).includes(termoBusca);
 
       if (!matchTexto) return false;
 
-      if (filtroConsumoStatusAtual === 'criticos') {
-        return item.statusCritico === 'CRÍTICO';
-      } else if (filtroConsumoStatusAtual === 'normais') {
-        return item.statusCritico !== 'CRÍTICO';
-      }
+      if (filtroConsumoStatusAtual === 'armazenado') return (item.armazenado || 0) > 0;
+      if (filtroConsumoStatusAtual === 'em_uso') return (item.emUso || 0) > 0;
+      if (filtroConsumoStatusAtual === 'consumido') return (item.consumido || 0) > 0;
       return true;
     });
 
     if (lista.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="${ehTodasOmes ? 7 : 6}" class="text-center py-4 text-muted">Nenhum material de consumo encontrado para os critérios selecionados.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${ehTodasOmes ? 8 : 7}" class="text-center py-4 text-muted">Nenhum material descartável encontrado para os critérios selecionados.</td></tr>`;
       return;
     }
 
     let html = '';
     lista.forEach(function(m, idx) {
-      const ehCritico = m.statusCritico === 'CRÍTICO';
-      const trClass = ehCritico ? 'table-danger' : '';
-      const badgeStatus = ehCritico
-        ? '<span class="badge bg-danger text-white px-2 py-1"><i class="fa-solid fa-triangle-exclamation me-1"></i> Nível Crítico</span>'
-        : '<span class="badge bg-success bg-opacity-10 text-success border border-success px-2 py-1"><i class="fa-solid fa-circle-check me-1"></i> Normal</span>';
-
       const matEscaped = escapeHtmlConsumo(m.material);
-      const omeItem = m.ome || omeAtual || '';
+      const omeItem = m.ome || omeAtual || OME_GLOBAL || '';
       const omeItemEscaped = escapeHtmlConsumo(omeItem);
-
-      const botaoAcao = ehCritico
-        ? `<button class="btn btn-sm btn-outline-success px-2 py-1 fw-bold shadow-sm" data-material="${matEscaped}" data-ome="${omeItemEscaped}" onclick="aoClicarNormalizarCritico(this)">
-             <i class="fa-solid fa-rotate-left me-1"></i> Normalizar Estoque
-           </button>`
-        : `<button class="btn btn-sm btn-outline-danger px-2 py-1 fw-bold shadow-sm" data-material="${matEscaped}" data-ome="${omeItemEscaped}" onclick="aoClicarSinalizarCritico(this)">
-             <i class="fa-solid fa-triangle-exclamation me-1"></i> Sinalizar Nível Crítico
-           </button>`;
-
-      let infoAtualizacao = '<span class="text-muted small">-</span>';
-      if (m.dataMarcacao) {
-        const respNome = m.responsavel ? escapeHtmlConsumo(formatarNomeExibicaoConsumo(m.responsavel)) : '';
-        const dataFmt = typeof formatarDataHoraBrasil === 'function' ? formatarDataHoraBrasil(m.dataMarcacao) : m.dataMarcacao;
-        infoAtualizacao = `<div class="small">
-          <div class="text-dark fw-semibold text-nowrap">${escapeHtmlConsumo(dataFmt)}</div>
-          ${respNome ? `<div class="text-muted" style="font-size: 0.75rem; line-height: 1.25;" title="${respNome}"><i class="fa-solid fa-user me-1"></i>${respNome}</div>` : ''}
-          ${m.observacao ? `<div class="text-secondary fst-italic mt-1" style="font-size: 0.75rem;"><i class="fa-solid fa-comment-dots me-1"></i>${escapeHtmlConsumo(m.observacao)}</div>` : ''}
-        </div>`;
-      }
+      const qtdArm = Number(m.armazenado || 0);
+      const qtdUso = Number(m.emUso || 0);
+      const qtdCons = Number(m.consumido || 0);
+      const qtdTot = Number(m.total || (qtdArm + qtdUso + qtdCons));
 
       const tdOme = ehTodasOmes
         ? `<td><span class="badge bg-secondary bg-opacity-25 text-dark fw-bold border">${omeItemEscaped || '-'}</span></td>`
         : '';
 
+      const destinosResumo = (m.destinosEmUso && m.destinosEmUso.length > 0)
+        ? `<div class="mt-1 d-flex flex-wrap gap-1">${m.destinosEmUso.slice(0, 3).map(d =>
+            `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" style="font-size: 0.7rem;" title="Recebedor: ${escapeHtmlConsumo(d.recebedor)}"><i class="fa-solid fa-truck-medical me-1"></i>${escapeHtmlConsumo(d.viatura)} (${d.quantidade})</span>`
+          ).join('')}${m.destinosEmUso.length > 3 ? `<span class="badge bg-light text-muted border" style="font-size: 0.7rem;">+${m.destinosEmUso.length - 3}</span>` : ''}</div>`
+        : '';
+
+      const btnPagar = qtdArm > 0
+        ? `<button class="btn btn-sm btn-primary fw-bold shadow-sm px-2 py-1" data-material="${matEscaped}" data-ome="${omeItemEscaped}" data-armazenado="${qtdArm}" onclick="aoClicarPagarDescartavel(this)">
+             <i class="fa-solid fa-hand-holding-medical me-1"></i> Pagar Material
+           </button>`
+        : `<button class="btn btn-sm btn-outline-secondary px-2 py-1" disabled title="Sem saldo Armazenado para pagamento">
+             <i class="fa-solid fa-ban me-1"></i> Sem Saldo
+           </button>`;
+
+      const btnDetalhesUso = qtdUso > 0
+        ? `<button class="btn btn-sm btn-outline-primary px-2 py-1 ms-1" data-idx="${idx}" data-material="${matEscaped}" data-ome="${omeItemEscaped}" onclick="verDetalhesEmUsoDescartavel(this)" title="Ver viaturas onde este material está Em Uso">
+             <i class="fa-solid fa-truck-medical"></i>
+           </button>`
+        : '';
+
       html += `
-        <tr class="${trClass}">
+        <tr>
           <td class="text-center text-muted small fw-semibold">${idx + 1}</td>
           ${tdOme}
           <td>
             <div class="fw-bold text-dark">${matEscaped}</div>
             ${m.codEfisco ? `<div class="text-muted small" style="font-size: 0.75rem;">e-Fisco: ${escapeHtmlConsumo(m.codEfisco)}</div>` : ''}
-            ${m.descricao && m.descricao !== m.material ? `<div class="text-secondary small text-truncate" style="max-width: 320px; font-size: 0.75rem;" title="${escapeHtmlConsumo(m.descricao)}">${escapeHtmlConsumo(m.descricao)}</div>` : ''}
+            ${destinosResumo}
           </td>
           <td class="text-center">
-            <span class="badge bg-secondary bg-opacity-10 text-secondary border fs-6 px-3 py-1 fw-bold">${m.quantidadeAcumulada}</span>
+            <span class="badge ${qtdArm > 0 ? 'bg-success text-white' : 'bg-light text-muted border'} fs-6 px-3 py-1 fw-bold">${qtdArm}</span>
           </td>
-          <td class="text-center">${badgeStatus}</td>
-          <td class="text-center">${botaoAcao}</td>
-          <td>${infoAtualizacao}</td>
+          <td class="text-center">
+            <span class="badge ${qtdUso > 0 ? 'bg-primary text-white' : 'bg-light text-muted border'} fs-6 px-3 py-1 fw-bold">${qtdUso}</span>
+          </td>
+          <td class="text-center">
+            <span class="badge ${qtdCons > 0 ? 'bg-secondary text-white' : 'bg-light text-muted border'} fs-6 px-3 py-1 fw-bold">${qtdCons}</span>
+          </td>
+          <td class="text-center">
+            <span class="fw-bold text-dark">${qtdTot}</span>
+          </td>
+          <td class="text-center text-nowrap">
+            ${btnPagar}${btnDetalhesUso}
+          </td>
         </tr>
       `;
     });
@@ -8758,151 +8915,360 @@
     tbody.innerHTML = html;
   }
 
-  function aoClicarSinalizarCritico(btn) {
-    const mat = btn.getAttribute('data-material');
-    const omeItem = btn.getAttribute('data-ome') || '';
-    abrirModalSinalizarCritico(mat, omeItem);
+  function renderizarTabelaConsumo() {
+    renderizarTabelaDescartaveis();
   }
 
-  function aoClicarNormalizarCritico(btn) {
-    const mat = btn.getAttribute('data-material');
-    const omeItem = btn.getAttribute('data-ome') || '';
-    confirmarNormalizarCritico(mat, omeItem);
-  }
-
-  function abrirModalSinalizarCritico(material, omeItem) {
-    const selOme = document.getElementById('selectOmeArvore');
-    const omeAtual = omeItem || (selOme ? (selOme.value || selOme.getAttribute('data-value') || OME_GLOBAL) : OME_GLOBAL);
-
-    Swal.fire({
-      title: '<i class="fa-solid fa-triangle-exclamation text-danger me-2"></i> Sinalizar Nível Crítico',
-      html: `
-        <div class="text-start">
-          <p class="mb-2">Confirma a sinalização de que o material de consumo abaixo atingiu nível crítico de quantidade?</p>
-          <div class="alert alert-secondary py-2 mb-3">
-            <strong>Material:</strong> ${escapeHtmlConsumo(material)}<br>
-            ${omeAtual ? `<strong>Unidade (OME):</strong> ${escapeHtmlConsumo(omeAtual)}` : ''}
-          </div>
-          <label class="form-label small fw-bold text-muted">Observação / Justificativa (Opcional):</label>
-          <input type="text" id="swalObsCritico" class="form-control form-control-sm" placeholder="Ex: Restam poucas unidades no estoque...">
-        </div>
-      `,
-      showCancelButton: true,
-      confirmButtonColor: '#dc3545',
-      confirmButtonText: '<i class="fa-solid fa-triangle-exclamation me-1"></i> Confirmar Nível Crítico',
-      cancelButtonText: 'Cancelar',
-      focusConfirm: false,
-      preConfirm: () => {
-        return (document.getElementById('swalObsCritico') ? document.getElementById('swalObsCritico').value : '').trim();
-      }
-    }).then((result) => {
-      if (result.isConfirmed) {
-        const obs = result.value || '';
-        executarAlternanciaStatusConsumo(material, 'CRÍTICO', obs, omeAtual);
-      }
-    });
-  }
-
-  function confirmarNormalizarCritico(material, omeItem) {
-    const selOme = document.getElementById('selectOmeArvore');
-    const omeAtual = omeItem || (selOme ? (selOme.value || selOme.getAttribute('data-value') || OME_GLOBAL) : OME_GLOBAL);
-
-    Swal.fire({
-      title: '<i class="fa-solid fa-circle-check text-success me-2"></i> Normalizar Estoque',
-      html: `
-        <div class="text-start">
-          <p class="mb-2">Confirma que o estoque do material foi reabastecido e <strong>não</strong> está mais em nível crítico?</p>
-          <div class="alert alert-secondary py-2 mb-0">
-            <strong>Material:</strong> ${escapeHtmlConsumo(material)}<br>
-            ${omeAtual ? `<strong>Unidade (OME):</strong> ${escapeHtmlConsumo(omeAtual)}` : ''}
-          </div>
-        </div>
-      `,
-      showCancelButton: true,
-      confirmButtonColor: '#198754',
-      confirmButtonText: '<i class="fa-solid fa-check me-1"></i> Sim, normalizar',
-      cancelButtonText: 'Cancelar'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        executarAlternanciaStatusConsumo(material, 'NORMAL', '', omeAtual);
-      }
-    });
-  }
-
-  function executarAlternanciaStatusConsumo(material, novoStatus, observacao, omeAlvo) {
-    const selOme = document.getElementById('selectOmeArvore');
-    const omeAtual = omeAlvo || (selOme ? (selOme.value || selOme.getAttribute('data-value') || OME_GLOBAL) : OME_GLOBAL);
-    if (!omeAtual) {
-      Swal.fire('Atenção', 'Selecione uma OME antes de realizar a operação.', 'warning');
+  function verDetalhesEmUsoDescartavel(btn) {
+    const mat = btn.getAttribute('data-material') || '';
+    const ome = btn.getAttribute('data-ome') || '';
+    const item = (dadosConsumoOmeAtual || []).find(m =>
+      String(m.material || '').toUpperCase() === mat.toUpperCase() &&
+      (!ome || String(m.ome || '').toUpperCase() === ome.toUpperCase())
+    );
+    const destinos = (item && item.destinosEmUso) ? item.destinosEmUso : [];
+    if (destinos.length === 0) {
+      Swal.fire('Em Uso', 'Não há detalhamento de viaturas para este material.', 'info');
       return;
     }
 
+    const linhas = destinos.map(d => `
+      <tr>
+        <td class="text-start fw-semibold text-primary"><i class="fa-solid fa-truck-medical me-1"></i>${escapeHtmlConsumo(d.destino)}</td>
+        <td class="text-start">${escapeHtmlConsumo(d.recebedor || '-')}</td>
+        <td class="text-center"><span class="badge bg-primary">${d.quantidade}</span></td>
+      </tr>
+    `).join('');
+
     Swal.fire({
-      title: novoStatus === 'CRÍTICO' ? 'Sinalizando...' : 'Normalizando...',
-      text: 'Gravando status na base de dados...',
+      title: `<i class="fa-solid fa-truck-medical text-primary me-2"></i> Em Uso — ${escapeHtmlConsumo(mat)}`,
+      width: 680,
+      html: `
+        <div class="text-start small text-muted mb-2">Unidade (OME): <strong>${escapeHtmlConsumo(ome)}</strong></div>
+        <div class="table-responsive border rounded">
+          <table class="table table-sm table-hover mb-0 align-middle">
+            <thead class="table-light small">
+              <tr>
+                <th>Viatura / Destino</th>
+                <th>Militar Recebedor</th>
+                <th class="text-center">Qtd.</th>
+              </tr>
+            </thead>
+            <tbody class="small">${linhas}</tbody>
+          </table>
+        </div>
+      `,
+      confirmButtonText: 'Fechar'
+    });
+  }
+
+  function aoClicarPagarDescartavel(btn) {
+    const material = btn.getAttribute('data-material') || '';
+    const ome = btn.getAttribute('data-ome') || '';
+    const qtdArm = parseInt(btn.getAttribute('data-armazenado') || '0', 10) || 0;
+    abrirModalPagamentoDescartavel(material, ome, qtdArm);
+  }
+
+  function abrirModalPagamentoDescartavel(material, ome, qtdArmazenado) {
+    if (!ome || ome.toUpperCase() === 'TODAS') {
+      Swal.fire('Selecione a OME', 'Selecione uma Unidade (OME) específica no filtro superior para pagar o material descartável.', 'warning');
+      return;
+    }
+    if (!qtdArmazenado || qtdArmazenado <= 0) {
+      Swal.fire('Sem Saldo', 'Este material não possui unidades com status Armazenado disponíveis para pagamento.', 'warning');
+      return;
+    }
+
+    document.getElementById('pagDesc_ome').value = ome;
+    document.getElementById('pagDesc_material').value = material;
+    document.getElementById('pagDesc_maxQtd').value = qtdArmazenado;
+    document.getElementById('pagDesc_tituloMaterial').innerText = material;
+    document.getElementById('pagDesc_tituloOme').innerText = ome;
+    document.getElementById('pagDesc_badgeDisp').innerText = qtdArmazenado;
+
+    const inpQtd = document.getElementById('pagDesc_quantidade');
+    inpQtd.max = qtdArmazenado;
+    inpQtd.value = 1;
+
+    document.getElementById('pagDesc_cpfMilitar').value = '';
+    document.getElementById('pagDesc_observacao').value = '';
+    document.getElementById('pagDesc_viaturaSim').checked = true;
+    alternarDestinoViaturaDescartavel();
+
+    carregarMilitaresModalPagamentoDescartavel();
+    carregarViaturasOmePagamentoDescartavel(ome);
+
+    const modalEl = document.getElementById('modalPagamentoDescartavel');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+      modalPagamentoDescartavelInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modalPagamentoDescartavelInstance.show();
+    }
+  }
+
+  function alternarDestinoViaturaDescartavel() {
+    const ehViatura = document.getElementById('pagDesc_viaturaSim') && document.getElementById('pagDesc_viaturaSim').checked;
+    const blocoVtr = document.getElementById('pagDesc_blocoViatura');
+    const blocoFora = document.getElementById('pagDesc_blocoForaViatura');
+    const selVtr = document.getElementById('pagDesc_selectViatura');
+
+    if (blocoVtr) blocoVtr.classList.toggle('d-none', !ehViatura);
+    if (blocoFora) blocoFora.classList.toggle('d-none', ehViatura);
+    if (selVtr) selVtr.required = ehViatura;
+  }
+
+  function carregarMilitaresModalPagamentoDescartavel() {
+    const sel = document.getElementById('pagDesc_selectMilitar');
+    if (!sel) return;
+
+    const popularSelect = (militares) => {
+      let htmlOpts = '<option value="" disabled selected>Selecione o militar recebedor...</option>';
+      (militares || []).forEach(m => {
+        const nomeEsc = escapeHtmlConsumo(m.nome || '');
+        const postoEsc = escapeHtmlConsumo(m.posto || '');
+        const matEsc = escapeHtmlConsumo(m.matricula || '');
+        const cpfEsc = escapeHtmlConsumo(m.cpf || '');
+        const labelEsc = escapeHtmlConsumo(m.identificacaoCompleta || [m.posto, m.nome].filter(Boolean).join(' '));
+        htmlOpts += `<option value="${nomeEsc}" data-posto="${postoEsc}" data-matricula="${matEsc}" data-cpf="${cpfEsc}">${labelEsc}</option>`;
+      });
+      sel.innerHTML = htmlOpts;
+
+      if (window.jQuery && $.fn.select2) {
+        if ($(sel).data('select2')) {
+          $(sel).select2('destroy');
+        }
+        const normSel = (txt) => String(txt || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toUpperCase();
+        $(sel).select2({
+          theme: 'bootstrap-5',
+          width: '100%',
+          dropdownParent: $('#modalPagamentoDescartavel'),
+          matcher: function(params, data) {
+            if (!params.term || !String(params.term).trim()) return data;
+            if (typeof data.text === 'undefined') return null;
+            return normSel(data.text).indexOf(normSel(params.term)) !== -1 ? data : null;
+          }
+        });
+        $(sel).off('change.pagDesc select2:select.pagDesc').on('change.pagDesc select2:select.pagDesc', function() {
+          aoSelecionarMilitarPagamentoDescartavel();
+        });
+        $(sel).val('').trigger('change.select2');
+      } else {
+        sel.onchange = aoSelecionarMilitarPagamentoDescartavel;
+      }
+    };
+
+    if (window.cacheMilitaresCautelaGlobal && Array.isArray(window.cacheMilitaresCautelaGlobal) && window.cacheMilitaresCautelaGlobal.length > 0) {
+      popularSelect(window.cacheMilitaresCautelaGlobal);
+    } else {
+      sel.innerHTML = '<option value="" disabled selected>Carregando efetivo da corporação...</option>';
+      google.script.run
+        .withSuccessHandler(militares => {
+          window.cacheMilitaresCautelaGlobal = militares || [];
+          popularSelect(window.cacheMilitaresCautelaGlobal);
+        })
+        .withFailureHandler(err => {
+          sel.innerHTML = '<option value="" disabled selected>Erro ao carregar efetivo</option>';
+        })
+        .getListaMilitarPeculio();
+    }
+  }
+
+  function aoSelecionarMilitarPagamentoDescartavel() {
+    const sel = document.getElementById('pagDesc_selectMilitar');
+    const inpCpf = document.getElementById('pagDesc_cpfMilitar');
+    if (!sel || !inpCpf) return;
+
+    // Limpa imediatamente o CPF anterior para evitar dado obsoleto
+    inpCpf.value = '';
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) return;
+
+    const nomeSel = opt.value;
+    const matSel = opt.getAttribute('data-matricula') || '';
+    let cpf = (opt.getAttribute('data-cpf') || '').replace(/\D/g, '');
+
+    if (!cpf && window.cacheMilitaresCautelaGlobal) {
+      const normNome = (t) => String(t || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').toUpperCase();
+      const mMatch = window.cacheMilitaresCautelaGlobal.find(m => normNome(m.nome) === normNome(nomeSel));
+      if (mMatch && mMatch.cpf) cpf = String(mMatch.cpf).replace(/\D/g, '');
+    }
+
+    if (cpf) {
+      inpCpf.value = cpf;
+      if (typeof aplicarMascaraCpfInput === 'function') aplicarMascaraCpfInput(inpCpf);
+      return;
+    }
+
+    const reqId = (window._reqCpfPagDesc = (window._reqCpfPagDesc || 0) + 1);
+    google.script.run
+      .withSuccessHandler(cpfResp => {
+        if (window._reqCpfPagDesc !== reqId) return;
+        const limpo = String(cpfResp || '').replace(/\D/g, '');
+        if (limpo.length === 11) {
+          inpCpf.value = limpo;
+          if (typeof aplicarMascaraCpfInput === 'function') aplicarMascaraCpfInput(inpCpf);
+        } else {
+          inpCpf.value = '';
+        }
+      })
+      .buscarCpfMilitar(nomeSel, matSel);
+  }
+
+  function carregarViaturasOmePagamentoDescartavel(ome) {
+    const selVtr = document.getElementById('pagDesc_selectViatura');
+    const selLoc = document.getElementById('pagDesc_selectLocal');
+    if (selVtr) selVtr.innerHTML = '<option value="">Carregando viaturas da OME...</option>';
+    if (selLoc) selLoc.innerHTML = '<option value="">(Diretamente na Viatura)</option>';
+    cacheLocaisViaturasDescartavel = [];
+
+    google.script.run
+      .withSuccessHandler(locaisArvore => {
+        cacheLocaisViaturasDescartavel = Array.isArray(locaisArvore) ? locaisArvore : [];
+        if (!selVtr) return;
+
+        const acharSubunidadePai = (loc) => {
+          let atual = loc;
+          let guard = 0;
+          while (atual && atual.idPai && guard < 10) {
+            const pai = cacheLocaisViaturasDescartavel.find(p => String(p.id) === String(atual.idPai));
+            if (!pai) break;
+            atual = pai;
+            guard++;
+          }
+          return (atual && String(atual.id) !== String(loc.id)) ? atual.nome : 'SEDE';
+        };
+
+        let viaturas = cacheLocaisViaturasDescartavel.filter(loc => {
+          if (!loc || !loc.nome) return false;
+          const ehVtrNome = (typeof ehViaturaLocal === 'function') && ehViaturaLocal(loc.nome);
+          return ehVtrNome || loc.ehViatura === true;
+        });
+
+        let usouFallbackSetores = false;
+        if (viaturas.length === 0) {
+          // Fallback: lista os setores (nível 2) caso nenhuma viatura tenha sido reconhecida pelo padrão de sigla
+          viaturas = cacheLocaisViaturasDescartavel.filter(loc => {
+            if (!loc || !loc.idPai) return false;
+            const pai = cacheLocaisViaturasDescartavel.find(p => String(p.id) === String(loc.idPai));
+            return pai && !pai.idPai;
+          });
+          usouFallbackSetores = true;
+        }
+
+        if (viaturas.length === 0) {
+          selVtr.innerHTML = '<option value="">Nenhuma viatura cadastrada na árvore desta OME</option>';
+          return;
+        }
+
+        let htmlVtr = `<option value="">${usouFallbackSetores ? 'Selecione o setor/viatura de destino...' : 'Selecione a viatura de destino...'}</option>`;
+        viaturas.forEach(v => {
+          const subNome = acharSubunidadePai(v);
+          htmlVtr += `<option value="${escapeHtmlConsumo(v.nome)}" data-id="${escapeHtmlConsumo(v.id)}" data-sub="${escapeHtmlConsumo(subNome)}">${escapeHtmlConsumo(subNome)} &gt; ${escapeHtmlConsumo(v.nome)}</option>`;
+        });
+        selVtr.innerHTML = htmlVtr;
+      })
+      .withFailureHandler(err => {
+        if (selVtr) selVtr.innerHTML = '<option value="">Erro ao carregar viaturas</option>';
+      })
+      .getArvoreLocais(ome);
+  }
+
+  function aoMudarViaturaPagamentoDescartavel() {
+    const selVtr = document.getElementById('pagDesc_selectViatura');
+    const selLoc = document.getElementById('pagDesc_selectLocal');
+    if (!selVtr || !selLoc) return;
+
+    selLoc.innerHTML = '<option value="">(Diretamente na Viatura)</option>';
+    const opt = selVtr.options[selVtr.selectedIndex];
+    if (!opt || !opt.value) return;
+
+    const vtrId = opt.getAttribute('data-id') || '';
+    if (!vtrId) return;
+
+    const filhos = (cacheLocaisViaturasDescartavel || []).filter(c => String(c.idPai) === String(vtrId));
+    filhos.forEach(f => {
+      selLoc.innerHTML += `<option value="${escapeHtmlConsumo(f.nome)}">${escapeHtmlConsumo(f.nome)}</option>`;
+    });
+  }
+
+  function confirmarPagamentoDescartavel(e) {
+    e.preventDefault();
+
+    const ome = document.getElementById('pagDesc_ome').value;
+    const material = document.getElementById('pagDesc_material').value;
+    const maxQtd = parseInt(document.getElementById('pagDesc_maxQtd').value || '0', 10);
+    const quantidade = parseInt(document.getElementById('pagDesc_quantidade').value || '0', 10);
+    const selMil = document.getElementById('pagDesc_selectMilitar');
+    const optMil = selMil ? selMil.options[selMil.selectedIndex] : null;
+    const nomeMilitar = optMil ? optMil.value : '';
+    const postoMilitar = optMil ? (optMil.getAttribute('data-posto') || '') : '';
+    const matriculaMilitar = optMil ? (optMil.getAttribute('data-matricula') || '') : '';
+    const cpfMilitar = (document.getElementById('pagDesc_cpfMilitar').value || '').trim();
+    const emViatura = document.getElementById('pagDesc_viaturaSim').checked;
+
+    const selVtr = document.getElementById('pagDesc_selectViatura');
+    const optVtr = selVtr ? selVtr.options[selVtr.selectedIndex] : null;
+    const viaturaDestino = emViatura && optVtr ? optVtr.value : '';
+    const subunidadeDestino = emViatura && optVtr ? (optVtr.getAttribute('data-sub') || 'SEDE') : '';
+    const localDestino = emViatura ? (document.getElementById('pagDesc_selectLocal').value || '') : '';
+    const observacao = (document.getElementById('pagDesc_observacao').value || '').trim();
+
+    if (quantidade <= 0 || quantidade > maxQtd) {
+      Swal.fire('Quantidade Inválida', `Informe uma quantidade entre 1 e ${maxQtd}.`, 'warning');
+      return;
+    }
+    if (!nomeMilitar) {
+      Swal.fire('Recebedor Obrigatório', 'Selecione o militar recebedor do material.', 'warning');
+      return;
+    }
+    if (emViatura && !viaturaDestino) {
+      Swal.fire('Viatura Obrigatória', 'Selecione a viatura onde o material descartável será empregado.', 'warning');
+      return;
+    }
+
+    const payload = {
+      ome: ome,
+      material: material,
+      quantidade: quantidade,
+      emViatura: emViatura,
+      subunidadeDestino: subunidadeDestino,
+      viaturaDestino: viaturaDestino,
+      localDestino: localDestino,
+      postoMilitar: postoMilitar,
+      nomeMilitar: nomeMilitar,
+      matriculaMilitar: matriculaMilitar,
+      cpfMilitar: cpfMilitar,
+      observacao: observacao,
+      nomeOperador: (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual && usuarioSessaoAtual.nome) ? usuarioSessaoAtual.nome : '',
+      cpfOperador: (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual && usuarioSessaoAtual.cpf) ? usuarioSessaoAtual.cpf : ''
+    };
+
+    Swal.fire({
+      title: 'Registrando Pagamento...',
+      text: emViatura ? 'Atualizando status para EM USO e vinculando à viatura...' : 'Atualizando status para CONSUMIDO...',
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading()
     });
 
-    const nomeResp = (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual && usuarioSessaoAtual.nome) 
-      ? usuarioSessaoAtual.nome 
-      : '';
-
     google.script.run
-      .withSuccessHandler(function(res) {
+      .withSuccessHandler(res => {
         if (res && res.sucesso) {
+          if (modalPagamentoDescartavelInstance) modalPagamentoDescartavelInstance.hide();
+          window._cacheArmazenamentoOme = {};
           Swal.fire({
             icon: 'success',
-            title: novoStatus === 'CRÍTICO' ? 'Nível Crítico Sinalizado!' : 'Estoque Normalizado!',
-            text: novoStatus === 'CRÍTICO' 
-              ? `O material "${material}" foi marcado em nível crítico.` 
-              : `O material "${material}" foi normalizado com sucesso.`,
-            timer: 2000,
-            showConfirmButton: false
+            title: emViatura ? 'Material Em Uso na Viatura!' : 'Material Registrado como Consumido!',
+            text: res.mensagem || 'Pagamento efetuado com sucesso.',
+            confirmButtonText: 'OK'
           });
-          atualizarItemConsumoLocal(material, novoStatus, res.dataMarcacao, res.responsavel, observacao, omeAtual);
+          carregarMateriaisDescartaveisOme(true);
         } else {
-          Swal.fire('Erro', (res && res.erro) ? res.erro : 'Falha ao atualizar status.', 'error');
+          Swal.fire('Erro', (res && res.erro) ? res.erro : 'Falha ao registrar o pagamento.', 'error');
         }
       })
-      .withFailureHandler(function(err) {
-        Swal.fire('Erro', 'Falha na comunicação com o servidor: ' + (err.message || err), 'error');
+      .withFailureHandler(err => {
+        Swal.fire('Erro', 'Falha de comunicação com o servidor: ' + (err.message || err), 'error');
       })
-      .alternarStatusCriticoConsumo(omeAtual, material, novoStatus, observacao, nomeResp);
-  }
-
-  function atualizarItemConsumoLocal(material, novoStatus, dataMarcacao, responsavel, observacao, omeAlvo) {
-    const matUpper = String(material || '').toUpperCase();
-    const omeUpper = String(omeAlvo || '').toUpperCase();
-    let item = dadosConsumoOmeAtual.find(function(m) {
-      const matchMat = String(m.material || '').toUpperCase() === matUpper;
-      if (!matchMat) return false;
-      if (omeUpper && m.ome) {
-        return String(m.ome).toUpperCase() === omeUpper;
-      }
-      return true;
-    });
-
-    if (item) {
-      item.statusCritico = novoStatus;
-      item.dataMarcacao = dataMarcacao;
-      item.responsavel = responsavel;
-      item.observacao = observacao;
-    }
-
-    const totalCriticos = dadosConsumoOmeAtual.filter(function(m) {
-      return m.statusCritico === 'CRÍTICO';
-    }).length;
-    const totalQtd = dadosConsumoOmeAtual.reduce(function(acc, cur) {
-      return acc + (cur.quantidadeAcumulada || 0);
-    }, 0);
-
-    atualizarKpisConsumo(dadosConsumoOmeAtual, totalQtd, totalCriticos);
-    atualizarBadgeCriticosConsumoUI(totalCriticos);
-    renderizarTabelaConsumo();
-    if (typeof carregarAlertaConsumoCriticoVisaoGeral === 'function') {
-      carregarAlertaConsumoCriticoVisaoGeral();
-    }
+      .pagarMaterialDescartavel(payload);
   }
 
   // =========================================================================
@@ -11490,6 +11856,9 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
               // DIVISÃO DE TAGS (ECD, SCD, ACAUTELADO e EXTRAVIADO) alinhadas na árvore
               if ((parseInt(m.qtd) || 0) <= 0) return;
               let badgesHtml = `<span class="badge bg-info text-dark ms-1">${m.qtd} un(s)</span>`;
+              if (m.isDescartavel || m.emUso > 0) {
+                badgesHtml += `<span class="badge bg-primary ms-1"><i class="fa-solid fa-box-open me-1"></i>DESCARTÁVEL EM USO: ${m.emUso || m.qtd}</span>`;
+              }
               if (m.ecd > 0) badgesHtml += `<span class="badge bg-success ms-1">ECD: ${m.ecd}</span>`;
               if (m.scd > 0) badgesHtml += `<span class="badge bg-danger ms-1">SCD: ${m.scd}</span>`;
               if (m.acautelado > 0) badgesHtml += `<span class="badge bg-warning text-dark ms-1">ACAUTELADO: ${m.acautelado}</span>`;
@@ -11587,6 +11956,9 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
             
             if ((parseInt(m.qtd) || 0) <= 0) return;
             let badgesHtml = `<span class="badge bg-info text-dark ms-1">${m.qtd} un(s)</span>`;
+            if (m.isDescartavel || m.emUso > 0) {
+              badgesHtml += `<span class="badge bg-primary ms-1"><i class="fa-solid fa-box-open me-1"></i>DESCARTÁVEL EM USO: ${m.emUso || m.qtd}</span>`;
+            }
             if (m.ecd > 0) badgesHtml += `<span class="badge bg-success ms-1">ECD: ${m.ecd}</span>`;
             if (m.scd > 0) badgesHtml += `<span class="badge bg-danger ms-1">SCD: ${m.scd}</span>`;
             if (m.acautelado > 0) badgesHtml += `<span class="badge bg-warning text-dark ms-1">ACAUTELADO: ${m.acautelado}</span>`;
@@ -14565,6 +14937,9 @@ window.carregarLocaisArvoreGeral = function(forcarAtualizacao, omeManual) {
     const st = String(status || 'ECD').trim().toUpperCase();
     if (st === 'ECD') return '<span class="badge bg-success">ECD</span>';
     if (st === 'SCD') return '<span class="badge bg-danger">SCD</span>';
+    if (st === 'ARMAZENADO') return '<span class="badge bg-success bg-opacity-75"><i class="fa-solid fa-warehouse me-1"></i>ARMAZENADO</span>';
+    if (st === 'EM USO') return '<span class="badge bg-primary"><i class="fa-solid fa-box-open me-1"></i>EM USO</span>';
+    if (st === 'CONSUMIDO') return '<span class="badge bg-secondary"><i class="fa-solid fa-check-double me-1"></i>CONSUMIDO</span>';
     if (st === 'EXTRAVIADO') return '<span class="badge bg-dark text-white border border-danger"><i class="fa-solid fa-person-falling-burst me-1 text-danger"></i>EXTRAVIADO</span>';
     if (st === 'ACAUTELADO') return '<span class="badge bg-warning text-dark border border-warning"><i class="fa-solid fa-hand-holding me-1"></i>ACAUTELADO</span>';
     return `<span class="badge bg-secondary">${status || '-'}</span>`;
@@ -23099,6 +23474,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         let itensObj = gruposObj[nomeObj];
         let grupoId = `${subId}_obj_${objIdx}`;
         let qtdObj = itensObj.length;
+        let grupoTemDescartavel = itensObj.some(it => Boolean(it.isDescartavel) || String(it.status || '').trim().toUpperCase() === 'EM USO');
 
         bodyHtml += `
           <tr class="tr-grupo-objeto" data-grupo-id="${grupoId}" data-subnivel-parent="${subId}" data-div-index="${unitIndex}" data-expanded="false" onclick="toggleGrupoObjetoChecklist('${grupoId}')" style="cursor: pointer; border-top: 1px solid #e2e8f0;">
@@ -23110,6 +23486,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
                   <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-0.5" style="font-size: 0.78rem;">
                     ${qtdObj} ${qtdObj === 1 ? 'item' : 'itens'}
                   </span>
+                  ${grupoTemDescartavel ? `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-0.5" style="font-size: 0.72rem;"><i class="fa-solid fa-box-open me-1"></i>Descartável • Em Uso</span>` : ''}
                   <span class="badge bg-danger ms-1 badge-grupo-inconsistencia" id="badge-grp-desk-${grupoId}" style="display: none; font-size: 0.72rem;"></span>
                 </div>
                 <div>
@@ -23125,8 +23502,9 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         itensObj.forEach(i => {
           let statusUpper = String(i.status || "ECD").trim().toUpperCase();
           let ehScd = statusUpper === "SCD";
-          let badgeColor = ehScd ? 'danger' : 'success';
-          let textoStatus = ehScd ? 'SCD (Inservível)' : 'ECD (Bom)';
+          let ehDescartavelEmUso = Boolean(i.isDescartavel) || statusUpper === "EM USO";
+          let badgeColor = ehDescartavelEmUso ? 'primary' : (ehScd ? 'danger' : 'success');
+          let textoStatus = ehDescartavelEmUso ? 'EM USO (Descartável)' : (ehScd ? 'SCD (Inservível)' : 'ECD (Bom)');
           let obsTexto = ehScd ? `[Já em SCD] ${i.observacao || ''}` : '';
 
           let subResItem = resumirSubunidade(i.subunidade);
@@ -23139,27 +23517,58 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           }
           let localAuditoria = i.chaveCompleta || (subResItem + " > " + setValItem + (i.localEspecifico ? " > " + i.localEspecifico : ""));
 
+          let colAcaoDesk = '';
+          let colObsDesk = '';
+
+          if (ehDescartavelEmUso) {
+            const objAttr = String(i.objeto || '').replace(/"/g, '&quot;');
+            const unidAttr = String(i.unidade || omeRawDef || '').replace(/"/g, '&quot;');
+            const subAttr = String(subResItem || '').replace(/"/g, '&quot;');
+            const locAttr = String(localAuditoria || '').replace(/"/g, '&quot;');
+            colAcaoDesk = `
+              <button type="button" class="btn btn-sm btn-warning text-dark fw-bold shadow-sm btn-sinalizar-reposicao"
+                id="btn-rep-desk-${i.item}"
+                data-item="${i.item}"
+                data-objeto="${objAttr}"
+                data-unidade="${unidAttr}"
+                data-subunidade="${subAttr}"
+                data-local="${locAttr}"
+                onclick="aoClicarSinalizarReposicaoChecklist(this)"
+                disabled style="cursor: not-allowed; opacity: 0.55; font-size: 0.74rem;">
+                <i class="fa-solid fa-arrows-rotate me-1"></i> Sinalizar Reposição
+              </button>
+            `;
+            colObsDesk = `
+              <div class="small text-muted" id="info-rep-desk-${i.item}" style="font-size: 0.76rem;">
+                <i class="fa-solid fa-circle-info text-primary me-1"></i>Material descartável em uso. Ao sinalizar reposição o status muda para <strong>CONSUMIDO</strong>.
+              </div>
+            `;
+          } else {
+            colAcaoDesk = `
+              <div class="d-flex align-items-center justify-content-center gap-2">
+                <div class="form-check form-check-inline m-0" title="Marcar avaria física ou defeito">
+                  <input type="checkbox" class="chk-inconsistencia form-check-input" id="chk-avaria-${i.item}" data-item="${i.item}" data-objeto="${i.objeto}" data-local="${localAuditoria}" data-divisao="${locKey}" data-div-index="${unitIndex}" data-unidade="${i.unidade || omeRawDef || ''}" data-subunidade="${subResItem}" onchange="toggleCampoAvaria(this, true)" disabled style="cursor: not-allowed; opacity: 0.5;">
+                  <label class="form-check-label lbl-chk-avaria" style="font-size: 0.75rem; opacity: 0.5; cursor: not-allowed;" for="chk-avaria-${i.item}">Avaria</label>
+                </div>
+                <div class="form-check form-check-inline m-0" title="Marcar material extraviado (sumiu ou se perdeu)">
+                  <input type="checkbox" class="chk-extraviado form-check-input" id="chk-ext-${i.item}" data-item="${i.item}" data-objeto="${i.objeto}" data-local="${localAuditoria}" data-divisao="${locKey}" data-div-index="${unitIndex}" data-unidade="${i.unidade || omeRawDef || ''}" data-subunidade="${subResItem}" onchange="toggleExtraviado(this, true)" disabled style="cursor: not-allowed; opacity: 0.5;">
+                  <label class="form-check-label text-danger fw-bold lbl-chk-ext" style="font-size: 0.75rem; opacity: 0.5; cursor: not-allowed;" for="chk-ext-${i.item}">Extraviado</label>
+                </div>
+              </div>
+            `;
+            colObsDesk = `
+              <input type="text" class="form-control form-control-sm txt-avaria" id="avaria-${i.item}" style="font-size: 0.78rem; cursor: not-allowed; background-color: #f1f5f9;" value="${obsTexto}" placeholder="${ehScd ? 'Material já baixado em SCD' : 'Descreva a avaria ou extravio...'}" onkeyup="sincronizarAvariaDesktop('${i.item}')" disabled ${ehScd ? 'readonly' : ''}>
+            `;
+          }
+
           bodyHtml += `
-            <tr id="linha-desk-${i.item}" class="tr-item-checklist" data-item="${i.item}" data-grupo-parent="${grupoId}" data-subnivel-parent="${subId}" data-div-index="${unitIndex}" data-objeto="${(i.objeto || '').replace(/"/g, '&quot;')}" data-subunidade="${subResItem.replace(/"/g, '&quot;')}" data-sub-res="${subResItem.replace(/"/g, '&quot;')}" data-setor="${setValItem.replace(/"/g, '&quot;')}" data-local="${(i.localEspecifico || i.localizavel || '').replace(/"/g, '&quot;')}" data-divisao="${locKey.replace(/"/g, '&quot;')}" data-patrimonio="${(i.patrimonio || '').replace(/"/g, '&quot;')}" style="display: none; background-color: #ffffff;">
+            <tr id="linha-desk-${i.item}" class="tr-item-checklist" data-item="${i.item}" data-grupo-parent="${grupoId}" data-subnivel-parent="${subId}" data-div-index="${unitIndex}" data-objeto="${(i.objeto || '').replace(/"/g, '&quot;')}" data-subunidade="${subResItem.replace(/"/g, '&quot;')}" data-sub-res="${subResItem.replace(/"/g, '&quot;')}" data-setor="${setValItem.replace(/"/g, '&quot;')}" data-local="${(i.localEspecifico || i.localizavel || '').replace(/"/g, '&quot;')}" data-divisao="${locKey.replace(/"/g, '&quot;')}" data-patrimonio="${(i.patrimonio || '').replace(/"/g, '&quot;')}" style="display: none; background-color: ${ehDescartavelEmUso ? '#f8fbff' : '#ffffff'};">
               <td class="fw-bold text-secondary ps-4"><span class="badge bg-light text-dark border" style="font-size: 0.75rem;">${i.item}</span></td>
               <td class="fw-semibold text-dark" style="font-size: 0.85rem; line-height: 1.3;">${i.objeto}</td>
               <td><small style="font-size: 0.76rem;">${i.patrimonio || '-'}</small></td>
-              <td><span class="badge bg-${badgeColor}" style="font-size: 0.75rem;">${textoStatus}</span></td>
-              <td class="text-center">
-                <div class="d-flex align-items-center justify-content-center gap-2">
-                  <div class="form-check form-check-inline m-0" title="Marcar avaria física ou defeito">
-                    <input type="checkbox" class="chk-inconsistencia form-check-input" id="chk-avaria-${i.item}" data-item="${i.item}" data-objeto="${i.objeto}" data-local="${localAuditoria}" data-divisao="${locKey}" data-div-index="${unitIndex}" data-unidade="${i.unidade || omeRawDef || ''}" data-subunidade="${subResItem}" onchange="toggleCampoAvaria(this, true)" disabled style="cursor: not-allowed; opacity: 0.5;">
-                    <label class="form-check-label lbl-chk-avaria" style="font-size: 0.75rem; opacity: 0.5; cursor: not-allowed;" for="chk-avaria-${i.item}">Avaria</label>
-                  </div>
-                  <div class="form-check form-check-inline m-0" title="Marcar material extraviado (sumiu ou se perdeu)">
-                    <input type="checkbox" class="chk-extraviado form-check-input" id="chk-ext-${i.item}" data-item="${i.item}" data-objeto="${i.objeto}" data-local="${localAuditoria}" data-divisao="${locKey}" data-div-index="${unitIndex}" data-unidade="${i.unidade || omeRawDef || ''}" data-subunidade="${subResItem}" onchange="toggleExtraviado(this, true)" disabled style="cursor: not-allowed; opacity: 0.5;">
-                    <label class="form-check-label text-danger fw-bold lbl-chk-ext" style="font-size: 0.75rem; opacity: 0.5; cursor: not-allowed;" for="chk-ext-${i.item}">Extraviado</label>
-                  </div>
-                </div>
-              </td>
-              <td>
-                <input type="text" class="form-control form-control-sm txt-avaria" id="avaria-${i.item}" style="font-size: 0.78rem; cursor: not-allowed; background-color: #f1f5f9;" value="${obsTexto}" placeholder="${ehScd ? 'Material já baixado em SCD' : 'Descreva a avaria ou extravio...'}" onkeyup="sincronizarAvariaDesktop('${i.item}')" disabled ${ehScd ? 'readonly' : ''}>
-              </td>
+              <td><span class="badge bg-${badgeColor}" id="badge-st-desk-${i.item}" style="font-size: 0.75rem;">${textoStatus}</span></td>
+              <td class="text-center">${colAcaoDesk}</td>
+              <td>${colObsDesk}</td>
             </tr>
           `;
         });
@@ -23221,14 +23630,16 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         let itensObj = gruposObjMob[nomeObj];
         let grupoId = `${subId}_obj_${objIdx}`;
         let qtdObj = itensObj.length;
+        let grupoTemDescartavelMob = itensObj.some(it => Boolean(it.isDescartavel) || String(it.status || '').trim().toUpperCase() === 'EM USO');
 
         bodyHtml += `
           <div class="card-grupo-objeto-mobile mb-2 border rounded shadow-xs overflow-hidden" data-grupo-id="${grupoId}" data-subnivel-parent="${subId}" data-div-index="${unitIndex}" data-expanded="false">
             <div class="p-2.5 bg-white d-flex align-items-center justify-content-between header-grupo-mob" onclick="toggleGrupoObjetoMobile('${grupoId}')" style="cursor: pointer;">
-              <div class="d-flex align-items-center flex-grow-1 me-2">
-                <i class="fa-solid fa-chevron-right text-muted me-2 chevron-grupo-mob" id="chevron-mob-${grupoId}" style="transition: transform 0.2s; font-size: 0.85rem; width: 14px;"></i>
+              <div class="d-flex align-items-center flex-wrap flex-grow-1 me-2 gap-1">
+                <i class="fa-solid fa-chevron-right text-muted me-1 chevron-grupo-mob" id="chevron-mob-${grupoId}" style="transition: transform 0.2s; font-size: 0.85rem; width: 14px;"></i>
                 <span class="fw-bold text-dark" style="font-size: 1.0rem; line-height: 1.25;">${nomeObj}</span>
-                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle ms-2" style="font-size: 0.75rem;">${qtdObj} un.</span>
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle ms-1" style="font-size: 0.75rem;">${qtdObj} un.</span>
+                ${grupoTemDescartavelMob ? `<span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" style="font-size: 0.68rem;"><i class="fa-solid fa-box-open me-1"></i>Descartável</span>` : ''}
               </div>
               <div class="d-flex align-items-center">
                 <span class="badge bg-danger me-1 badge-grupo-inconsistencia-mob" id="badge-grp-mob-${grupoId}" style="display: none; font-size: 0.7rem;"></span>
@@ -23242,9 +23653,10 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         itensObj.forEach(i => {
           let statusUpper = String(i.status || "ECD").trim().toUpperCase();
           let ehScd = statusUpper === "SCD";
+          let ehDescartavelEmUso = Boolean(i.isDescartavel) || statusUpper === "EM USO";
           let disabledAttr = ehScd ? 'disabled' : '';
-          let badgeColor = ehScd ? 'danger' : 'success';
-          let textoStatus = ehScd ? 'SCD' : 'ECD';
+          let badgeColor = ehDescartavelEmUso ? 'primary' : (ehScd ? 'danger' : 'success');
+          let textoStatus = ehDescartavelEmUso ? 'EM USO (Descartável)' : (ehScd ? 'SCD' : 'ECD');
           let obsTexto = ehScd ? `[Já em SCD] ${i.observacao || ''}` : '';
 
           let subResItem = resumirSubunidade(i.subunidade);
@@ -23255,18 +23667,34 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           if (!setValItem || setValItem.toUpperCase() === "GERAL" || setValItem.toUpperCase() === "SEDE" || setValItem.toUpperCase() === subResItem.toUpperCase() || (i.unidade && setValItem.toUpperCase() === String(i.unidade).trim().toUpperCase())) {
             setValItem = "Geral";
           }
+          let localAuditoriaMob = i.chaveCompleta || (subResItem + " > " + setValItem + (i.localEspecifico ? " > " + i.localEspecifico : ""));
 
-          bodyHtml += `
-            <div class="card-item-checklist-mobile item-conforme" id="card-mobile-${i.item}" data-item="${i.item}" data-grupo-parent="${grupoId}" data-divisao="${locKey}" data-div-index="${unitIndex}" data-subnivel-parent="${subId}" data-objeto="${(i.objeto || '').replace(/"/g, '&quot;')}" data-subunidade="${subResItem.replace(/"/g, '&quot;')}" data-sub-res="${subResItem.replace(/"/g, '&quot;')}" data-setor="${setValItem.replace(/"/g, '&quot;')}" data-local="${(i.localEspecifico || i.localizavel || '').replace(/"/g, '&quot;')}" data-patrimonio="${(i.patrimonio || '').replace(/"/g, '&quot;')}">
-              <div class="d-flex justify-content-between align-items-start mb-1">
-                <div class="pe-2">
-                  <span class="badge bg-light text-secondary border me-1" style="font-size: 0.72rem;">${i.item}</span>
-                  <span class="badge bg-${badgeColor}" style="font-size: 0.72rem;">${textoStatus}</span>
-                  <div class="fw-bold text-dark mt-1 mb-1" style="font-size: 0.86rem; line-height: 1.3;">${i.objeto}</div>
-                  <div class="text-muted" style="font-size: 0.75rem;"><i class="fa-solid fa-barcode me-1"></i>Patr: <strong>${i.patrimonio || 'S/N'}</strong></div>
+          let acoesMobileHtml = '';
+          if (ehDescartavelEmUso) {
+            const objAttr = String(i.objeto || '').replace(/"/g, '&quot;');
+            const unidAttr = String(i.unidade || omeRawDef || '').replace(/"/g, '&quot;');
+            const subAttr = String(subResItem || '').replace(/"/g, '&quot;');
+            const locAttr = String(localAuditoriaMob || '').replace(/"/g, '&quot;');
+            acoesMobileHtml = `
+              <div class="mt-2">
+                <button type="button" class="btn btn-sm btn-warning text-dark fw-bold w-100 shadow-sm btn-sinalizar-reposicao"
+                  id="btn-rep-mob-${i.item}"
+                  data-item="${i.item}"
+                  data-objeto="${objAttr}"
+                  data-unidade="${unidAttr}"
+                  data-subunidade="${subAttr}"
+                  data-local="${locAttr}"
+                  onclick="aoClicarSinalizarReposicaoChecklist(this)"
+                  disabled style="cursor: not-allowed; opacity: 0.55;">
+                  <i class="fa-solid fa-arrows-rotate me-1"></i> Sinalizar Reposição (Marcar Consumido)
+                </button>
+                <div class="text-muted mt-1" id="info-rep-mob-${i.item}" style="font-size: 0.72rem;">
+                  <i class="fa-solid fa-circle-info text-primary me-1"></i>Ao clicar, o material passa para o status <strong>CONSUMIDO</strong>.
                 </div>
               </div>
-
+            `;
+          } else {
+            acoesMobileHtml = `
               <!-- BOTÕES TÁTEIS: CONFORME vs AVARIA vs EXTRAVIADO -->
               <div class="btn-group-checklist-mobile mt-2">
                 <button type="button" class="btn btn-sm btn-outline-success btn-touch-check active" id="btn-mob-ok-${i.item}" onclick="marcarItemMobile('${i.item}', 'conforme')" disabled style="cursor: not-allowed; opacity: 0.6;">
@@ -23293,6 +23721,20 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
                 </div>
                 <input type="text" class="form-control form-control-sm txt-avaria-mobile" id="avaria-mob-${i.item}" value="${obsTexto}" placeholder="${ehScd ? 'Material já baixado em SCD' : 'Ex: Quebrado, extraviado, avariado...'}" onkeyup="sincronizarAvariaMobile('${i.item}')" disabled ${ehScd ? 'readonly' : ''} style="cursor: not-allowed; background-color: #f1f5f9;">
               </div>
+            `;
+          }
+
+          bodyHtml += `
+            <div class="card-item-checklist-mobile item-conforme" id="card-mobile-${i.item}" data-item="${i.item}" data-grupo-parent="${grupoId}" data-divisao="${locKey}" data-div-index="${unitIndex}" data-subnivel-parent="${subId}" data-objeto="${(i.objeto || '').replace(/"/g, '&quot;')}" data-subunidade="${subResItem.replace(/"/g, '&quot;')}" data-sub-res="${subResItem.replace(/"/g, '&quot;')}" data-setor="${setValItem.replace(/"/g, '&quot;')}" data-local="${(i.localEspecifico || i.localizavel || '').replace(/"/g, '&quot;')}" data-patrimonio="${(i.patrimonio || '').replace(/"/g, '&quot;')}">
+              <div class="d-flex justify-content-between align-items-start mb-1">
+                <div class="pe-2">
+                  <span class="badge bg-light text-secondary border me-1" style="font-size: 0.72rem;">${i.item}</span>
+                  <span class="badge bg-${badgeColor}" id="badge-st-mob-${i.item}" style="font-size: 0.72rem;">${textoStatus}</span>
+                  <div class="fw-bold text-dark mt-1 mb-1" style="font-size: 0.86rem; line-height: 1.3;">${i.objeto}</div>
+                  <div class="text-muted" style="font-size: 0.75rem;"><i class="fa-solid fa-barcode me-1"></i>Patr: <strong>${i.patrimonio || 'S/N'}</strong></div>
+                </div>
+              </div>
+              ${acoesMobileHtml}
             </div>
           `;
         });
@@ -23311,6 +23753,122 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
     `;
 
     return bodyHtml;
+  }
+
+  function aoClicarSinalizarReposicaoChecklist(btn) {
+    if (!btn || btn.getAttribute('data-consumido') === 'true') return;
+
+    const itemId = btn.getAttribute('data-item') || '';
+    const objeto = btn.getAttribute('data-objeto') || '';
+    const unidade = btn.getAttribute('data-unidade') || (typeof OME_GLOBAL !== 'undefined' ? OME_GLOBAL : '');
+    const subunidade = btn.getAttribute('data-subunidade') || 'SEDE';
+    const localizacao = btn.getAttribute('data-local') || '';
+
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    Swal.fire({
+      title: '<i class="fa-solid fa-arrows-rotate text-warning me-2"></i> Sinalizar Reposição',
+      html: `
+        <div class="text-start">
+          <p class="mb-2 small">Ao sinalizar a reposição deste material descartável, o status dele será alterado imediatamente para <strong>CONSUMIDO</strong>.</p>
+          <div class="alert alert-light border py-2 mb-3 small">
+            <div><strong>Material:</strong> ${esc(objeto)}</div>
+            <div><strong>ID do Sistema:</strong> <code>${esc(itemId)}</code></div>
+            ${localizacao ? `<div><strong>Localização:</strong> ${esc(localizacao)}</div>` : ''}
+          </div>
+          <label class="form-label small fw-bold text-muted">Observação / Motivo do Consumo (Opcional):</label>
+          <input type="text" id="swalObsReposicaoDesc" class="form-control form-control-sm" placeholder="Ex: Utilizado em atendimento APH, vencido, lacre rompido...">
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonColor: '#d97706',
+      confirmButtonText: '<i class="fa-solid fa-check me-1"></i> Confirmar Reposição (Consumido)',
+      cancelButtonText: 'Cancelar',
+      focusConfirm: false,
+      preConfirm: () => {
+        return (document.getElementById('swalObsReposicaoDesc') ? document.getElementById('swalObsReposicaoDesc').value : '').trim();
+      }
+    }).then(result => {
+      if (!result.isConfirmed) return;
+
+      const obs = result.value || '';
+      const cpfInsp = (document.getElementById('cpfInspetorChecklist') && document.getElementById('cpfInspetorChecklist').value)
+        ? document.getElementById('cpfInspetorChecklist').value.trim()
+        : ((typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual && usuarioSessaoAtual.cpf) ? usuarioSessaoAtual.cpf : '');
+      const nomeInsp = (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual && usuarioSessaoAtual.nome)
+        ? usuarioSessaoAtual.nome
+        : '';
+
+      Swal.fire({
+        title: 'Registrando Reposição...',
+        text: 'Atualizando status do material descartável para CONSUMIDO...',
+        allowOutsideClick: false,
+        didOpen: () => Swal.showLoading()
+      });
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.sucesso) {
+            window._cacheArmazenamentoOme = {};
+
+            // Atualiza instantaneamente as visões Desktop e Mobile do item
+            ['btn-rep-desk-' + itemId, 'btn-rep-mob-' + itemId].forEach(idBtn => {
+              const el = document.getElementById(idBtn);
+              if (el) {
+                el.setAttribute('data-consumido', 'true');
+                el.setAttribute('disabled', 'true');
+                el.className = 'btn btn-sm btn-secondary fw-bold btn-sinalizar-reposicao' + (idBtn.includes('mob') ? ' w-100' : '');
+                el.style.cursor = 'default';
+                el.style.opacity = '0.85';
+                el.innerHTML = '<i class="fa-solid fa-check-double me-1"></i> Consumido (Reposição Sinalizada)';
+              }
+            });
+
+            ['badge-st-desk-' + itemId, 'badge-st-mob-' + itemId].forEach(idBdg => {
+              const b = document.getElementById(idBdg);
+              if (b) {
+                b.className = 'badge bg-secondary';
+                b.innerText = 'CONSUMIDO';
+              }
+            });
+
+            ['info-rep-desk-' + itemId, 'info-rep-mob-' + itemId].forEach(idInf => {
+              const inf = document.getElementById(idInf);
+              if (inf) {
+                inf.innerHTML = '<span class="text-success fw-semibold"><i class="fa-solid fa-circle-check me-1"></i>Reposição sinalizada! Status atualizado para <strong>CONSUMIDO</strong>.</span>';
+              }
+            });
+
+            const trDesk = document.getElementById('linha-desk-' + itemId);
+            if (trDesk) trDesk.style.backgroundColor = '#f1f5f9';
+            const cardMob = document.getElementById('card-mobile-' + itemId);
+            if (cardMob) cardMob.style.opacity = '0.8';
+
+            Swal.fire({
+              icon: 'success',
+              title: 'Reposição Sinalizada!',
+              text: res.mensagem || 'Material descartável alterado para CONSUMIDO.',
+              timer: 2200,
+              showConfirmButton: false
+            });
+          } else {
+            Swal.fire('Erro', (res && res.erro) ? res.erro : 'Falha ao sinalizar reposição.', 'error');
+          }
+        })
+        .withFailureHandler(err => {
+          Swal.fire('Erro', 'Falha na comunicação com o servidor: ' + (err.message || err), 'error');
+        })
+        .sinalizarReposicaoDescartavel({
+          itemId: itemId,
+          objeto: objeto,
+          unidade: unidade,
+          subunidade: subunidade,
+          localizacao: localizacao,
+          observacao: obs,
+          cpfInspetor: cpfInsp,
+          nomeInspetor: nomeInsp
+        });
+    });
   }
 
   function gerarHtmlChecklistUnit(tituloFlag, iconeFlag, corIconeFlag, listaItensLoc, unitIndex, locKey, subRes, omeRaw, locaisFilhos, badgeNivel = "") {
@@ -24336,6 +24894,15 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           txt.disabled = !isAvariaOrExt;
         });
 
+        // Descartáveis Em Uso: habilita botões de Sinalizar Reposição (exceto os já marcados como consumidos)
+        collapseEl.querySelectorAll('.btn-sinalizar-reposicao').forEach(bRep => {
+          if (bRep.getAttribute('data-consumido') !== 'true') {
+            bRep.removeAttribute('disabled');
+            bRep.style.cursor = 'pointer';
+            bRep.style.opacity = '1';
+          }
+        });
+
         try {
           const bsCol = bootstrap.Collapse.getOrCreateInstance(collapseEl);
           bsCol.show();
@@ -24392,6 +24959,15 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
           b.setAttribute('disabled', 'true');
           b.style.cursor = 'not-allowed';
           b.style.opacity = '0.6';
+        });
+
+        // Descartáveis Em Uso: desabilita botões de Sinalizar Reposição
+        collapseEl.querySelectorAll('.btn-sinalizar-reposicao').forEach(bRep => {
+          if (bRep.getAttribute('data-consumido') !== 'true') {
+            bRep.setAttribute('disabled', 'true');
+            bRep.style.cursor = 'not-allowed';
+            bRep.style.opacity = '0.55';
+          }
         });
 
         collapseEl.querySelectorAll('.card-item-checklist-mobile').forEach(card => {

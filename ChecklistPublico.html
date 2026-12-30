@@ -112,6 +112,7 @@
     }
 
     .status-badge-ecd { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; font-weight: bold; }
+    .status-badge-em-uso { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: bold; }
     .status-badge-cautela { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-weight: bold; }
     .status-badge-scd { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; font-weight: bold; }
     .status-badge-ext { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: bold; }
@@ -497,7 +498,8 @@
                          var item = itensGrpPub[ki];
                          contadorGeral++;
                          var stClass = "status-badge-ecd";
-                         if (item.status === "ACAUTELADO") stClass = "status-badge-cautela";
+                         if (item.status === "EM USO") stClass = "status-badge-em-uso";
+                         else if (item.status === "ACAUTELADO") stClass = "status-badge-cautela";
                          else if (item.status === "SCD") stClass = "status-badge-scd";
                          else if (item.status === "EXTRAVIADO") stClass = "status-badge-ext";
                     ?>
@@ -600,7 +602,8 @@
                        var mItem = mItensGrpPub[kmi];
                        contadorMobile++;
                        var mStClass = "status-badge-ecd";
-                       if (mItem.status === "ACAUTELADO") mStClass = "status-badge-cautela";
+                       if (mItem.status === "EM USO") mStClass = "status-badge-em-uso";
+                       else if (mItem.status === "ACAUTELADO") mStClass = "status-badge-cautela";
                        else if (mItem.status === "SCD") mStClass = "status-badge-scd";
                        else if (mItem.status === "EXTRAVIADO") mStClass = "status-badge-ext";
                   ?>
@@ -912,7 +915,7 @@
       const itens = itensOriginais.filter(it => {
         if (stFiltro !== 'TODOS') {
           const stItem = String(it.status || 'ECD').trim().toUpperCase();
-          if (stFiltro === 'ECD' && stItem !== 'ECD') return false;
+          if (stFiltro === 'ECD' && stItem !== 'ECD' && stItem !== 'EM USO') return false;
           if (stFiltro === 'SCD' && stItem !== 'SCD' && stItem !== 'INSERVÍVEL') return false;
           if (stFiltro === 'ACAUTELADO' && stItem !== 'ACAUTELADO') return false;
         }
@@ -1216,7 +1219,7 @@
       const itens = itensOriginais.filter(it => {
         if (stFiltro !== 'TODOS') {
           const stItem = String(it.status || 'ECD').trim().toUpperCase();
-          if (stFiltro === 'ECD' && stItem !== 'ECD') return false;
+          if (stFiltro === 'ECD' && stItem !== 'ECD' && stItem !== 'EM USO') return false;
           if (stFiltro === 'SCD' && stItem !== 'SCD' && stItem !== 'INSERVÍVEL') return false;
           if (stFiltro === 'ACAUTELADO' && stItem !== 'ACAUTELADO') return false;
         }

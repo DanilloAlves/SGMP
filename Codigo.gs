@@ -1171,6 +1171,9 @@ function registrarEntradaEstoque(dados) {
   var fornecedorValor = limpar(dados.fornecedor);
   var contatoFornecedorValor = limpar(dados.contato || dados.contatoFornecedor);
 
+  var ehDescartavelEntrada = (typeof ehMaterialConsumo_ === 'function' && ehMaterialConsumo_(dados.material));
+  var statusInicialEntrada = ehDescartavelEntrada ? "ARMAZENADO" : (dados.statusConservacao || "ECD");
+
   for (var i = 0; i < quantidade; i++) {
     var codigoUnico = prefixo + (proximoNumero + i);
     var numSerieItem = (numerosSerie[i] !== undefined && numerosSerie[i] !== null) ? String(numerosSerie[i]).trim() : "";
@@ -1184,7 +1187,7 @@ function registrarEntradaEstoque(dados) {
 
     var linhaSql = "('" + codigoUnico + "', '" + limpar(dados.material) + "', '" + limpar(dados.codEfisco) + "', '" + limpar(dados.seiCompra) + "', " + 
                    (bemPermanenteValor ? "'" + bemPermanenteValor + "'" : "NULL") + ", " + 
-                   (patItem ? "'" + patItem + "'" : "NULL") + ", '" + limpar(unidadePadronizada) + "', '" + limpar(dados.subunidade) + "', '" + limpar(dados.setor) + "', '" + limpar(localArmazenamentoFinal) + "', '" + limpar(dados.statusConservacao) + "', '" + limpar(dados.postoGrad) + "', '" + limpar(dados.nomeAcautelado) + "', '" + limpar(dados.cpfAcautelado) + "', '" + limpar(dados.docSeiAcautelado) + "', '" + limpar(dados.docSeiExtraviado) + "', '" + limpar(dados.linkFoto) + "', '" + obsFinal + "'" + 
+                   (patItem ? "'" + patItem + "'" : "NULL") + ", '" + limpar(unidadePadronizada) + "', '" + limpar(dados.subunidade) + "', '" + limpar(dados.setor) + "', '" + limpar(localArmazenamentoFinal) + "', '" + limpar(statusInicialEntrada) + "', '" + limpar(dados.postoGrad) + "', '" + limpar(dados.nomeAcautelado) + "', '" + limpar(dados.cpfAcautelado) + "', '" + limpar(dados.docSeiAcautelado) + "', '" + limpar(dados.docSeiExtraviado) + "', '" + limpar(dados.linkFoto) + "', '" + obsFinal + "'" + 
                    (temColSerie ? (", " + (numSerieItem ? "'" + limpar(numSerieItem) + "'" : "NULL")) : "") + 
                    ", " + (tipoValor ? "'" + tipoValor + "'" : "NULL") + 
                    ", " + (corValor ? "'" + corValor + "'" : "NULL") + 
@@ -1236,7 +1239,7 @@ function registrarEntradaEstoque(dados) {
           destinoUnidade: unidadePadronizada || "",
           destinoLocal: localFormatadoCad,
           statusAnterior: "-",
-          statusNovo: dados.statusConservacao || "ECD",
+          statusNovo: statusInicialEntrada,
           responsavelNome: respNomeCad,
           responsavelCpf: respCpfCad,
           documentoRef: dados.seiCompra || "-",
@@ -1256,6 +1259,10 @@ function registrarEntradaEstoque(dados) {
         { nome: respNomeCad, cpf: respCpfCad }
       );
     } catch(eLogCad) {}
+
+    if (unidadePadronizada && typeof invalidarCacheArmazenamentoOme_ === 'function') {
+      invalidarCacheArmazenamentoOme_(unidadePadronizada);
+    }
 
   } catch (errIns) {
     try {
@@ -4475,17 +4482,19 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
               "UPPER(TRIM(COALESCE(SETOR, ''))) as set_ref, " +
               "UPPER(TRIM(COALESCE(LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario, ''))) as loc_ref, " +
               "UPPER(TRIM(OBJETO)) as objeto_limpo, " +
-              "COUNT(CASE WHEN UPPER(TRIM(COALESCE(STATUS, 'ECD'))) NOT IN ('BAIXADO', 'DESCARREGADO') AND UPPER(COALESCE(STATUS, '')) NOT LIKE '%DESCARREGADO%' AND UPPER(COALESCE(STATUS, '')) NOT LIKE '%BAIXA%' THEN 1 ELSE NULL END) as qtd, " +
+              "COUNT(CASE WHEN UPPER(TRIM(COALESCE(STATUS, 'ECD'))) NOT IN ('BAIXADO', 'DESCARREGADO', 'ARMAZENADO', 'CONSUMIDO') AND UPPER(COALESCE(STATUS, '')) NOT LIKE '%DESCARREGADO%' AND UPPER(COALESCE(STATUS, '')) NOT LIKE '%BAIXA%' THEN 1 ELSE NULL END) as qtd, " +
               "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'ECD' THEN 1 ELSE 0 END) as qtd_ecd, " +
               "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'SCD' THEN 1 ELSE 0 END) as qtd_scd, " +
               "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'ACAUTELADO' THEN 1 ELSE 0 END) as qtd_acautelado, " +
               "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'EXTRAVIADO' THEN 1 ELSE 0 END) as qtd_extraviado, " +
               "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'DESCARREGADO' THEN 1 ELSE 0 END) as qtd_descarregado, " +
-              "STRING_AGG(CASE WHEN UPPER(TRIM(COALESCE(STATUS, 'ECD'))) NOT IN ('BAIXADO', 'DESCARREGADO') THEN ITEM ELSE NULL END, ',') as ids_string, " +
-              "STRING_AGG(CASE WHEN TRIM(UPPER(STATUS)) = 'DESCARREGADO' THEN ITEM ELSE NULL END, ',') as ids_desc_string " +
+              "STRING_AGG(CASE WHEN UPPER(TRIM(COALESCE(STATUS, 'ECD'))) NOT IN ('BAIXADO', 'DESCARREGADO', 'ARMAZENADO', 'CONSUMIDO') THEN ITEM ELSE NULL END, ',') as ids_string, " +
+              "STRING_AGG(CASE WHEN TRIM(UPPER(STATUS)) = 'DESCARREGADO' THEN ITEM ELSE NULL END, ',') as ids_desc_string, " +
+              "SUM(CASE WHEN TRIM(UPPER(STATUS)) = 'EM USO' THEN 1 ELSE 0 END) as qtd_em_uso, " +
+              "STRING_AGG(CASE WHEN TRIM(UPPER(STATUS)) = 'EM USO' THEN ITEM ELSE NULL END, ',') as ids_em_uso_string " +
               "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
               "WHERE UPPER(TRIM(UNIDADE)) IN (" + inSqlOme + ") " +
-              "  AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) != 'BAIXADO') " +
+              "  AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('BAIXADO', 'CONSUMIDO')) " +
               "GROUP BY local_ref, sub_ref, set_ref, loc_ref, objeto_limpo " +
               "ORDER BY objeto_limpo ASC";
 
@@ -4508,11 +4517,24 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
       var qtdDesc = parseInt(r.f[10].v || 0);
       var idsStr = String(r.f[11].v || "").trim();
       var idsDescStr = String(r.f[12].v || "").trim();
+      var qtdEmUso = parseInt((r.f[13] && r.f[13].v) || 0);
+      var idsEmUsoStr = String((r.f[14] && r.f[14].v) || "").trim();
 
       if (objeto) {
-        // Exclui materiais de consumo da árvore física de locais (mantém apenas permanentes)
-        if (typeof ehMaterialConsumo_ === 'function' && ehMaterialConsumo_(objeto, mapaConsumo)) {
-          return;
+        // Materiais descartáveis só aparecem na árvore física quando estiverem com status 'EM USO' (ex: aplicados em viaturas)
+        var ehDescartavelRow = (typeof ehMaterialConsumo_ === 'function' && ehMaterialConsumo_(objeto, mapaConsumo));
+        if (ehDescartavelRow) {
+          if (qtdEmUso <= 0) return;
+          quantidade = qtdEmUso;
+          qtdEcd = 0;
+          qtdScd = 0;
+          qtdAcautelado = 0;
+          qtdExtraviado = 0;
+          qtdDesc = 0;
+          idsStr = idsEmUsoStr;
+          idsDescStr = "";
+        } else {
+          if (quantidade <= 0 && qtdDesc <= 0) return;
         }
 
         // Exclui viaturas de serem tratadas como materiais atrelados a locais da árvore
@@ -4648,6 +4670,8 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
           itemExistente.acautelado = (itemExistente.acautelado || 0) + qtdAcautelado;
           itemExistente.extraviado = (itemExistente.extraviado || 0) + qtdExtraviado;
           itemExistente.descarregado = (itemExistente.descarregado || 0) + qtdDesc;
+          itemExistente.emUso = (itemExistente.emUso || 0) + qtdEmUso;
+          if (ehDescartavelRow) itemExistente.isDescartavel = true;
           if (idsStr) itemExistente.ids = itemExistente.ids.concat(idsStr.split(','));
           if (idsDescStr) itemExistente.idsDescarregados = (itemExistente.idsDescarregados || []).concat(idsDescStr.split(','));
         } else {
@@ -4659,6 +4683,8 @@ function getMateriaisAtreladosPorLocal(unidadeOmega, locaisPreCarregados) {
             acautelado: qtdAcautelado, 
             extraviado: qtdExtraviado, 
             descarregado: qtdDesc,
+            emUso: qtdEmUso,
+            isDescartavel: ehDescartavelRow,
             ids: idsStr ? idsStr.split(',') : [],
             idsDescarregados: idsDescStr ? idsDescStr.split(',') : []
           });
@@ -5844,6 +5870,512 @@ function obterMapaStatusCriticoConsumo_(omePadrao) {
     console.warn("Erro ao obter mapa status critico consumo: " + e.message);
   }
   return mapa;
+}
+
+/**
+ * =========================================================================
+ * FLUXO DE MATERIAIS DESCARTÁVEIS (Armazenado -> Em Uso -> Consumido)
+ * =========================================================================
+ * Retorna todos os materiais descartáveis (antigos materiais de consumo) da OME
+ * ou de TODAS as OMEs, consolidados nos 3 status oficiais:
+ *  - ARMAZENADO (inclui legado ECD / DISPONIVEL / vazio para retrocompatibilidade)
+ *  - EM USO (aplicado em viatura / destino específico)
+ *  - CONSUMIDO (pago fora de viatura ou sinalizado para reposição no checklist)
+ */
+function getMateriaisDescartaveisOme(ome) {
+  try {
+    var ehTodasOmes = !ome || String(ome).trim() === "" || String(ome).trim().toUpperCase() === "TODAS" || String(ome).trim().toUpperCase().indexOf("SELECIONE") !== -1;
+    var omePadrao = ehTodasOmes ? "TODAS" : ((typeof obterOmePadronizada === 'function') ? obterOmePadronizada(ome) : String(ome || "").trim());
+
+    var mapaDescartaveis = obterMapaClassificacaoConsumo_();
+    var whereOme = "";
+
+    if (ehTodasOmes) {
+      whereOme = "TRIM(UNIDADE) IS NOT NULL AND TRIM(UNIDADE) != ''";
+    } else {
+      var inSqlOme = (typeof obterVariacoesOmeParaSql_ === 'function')
+        ? obterVariacoesOmeParaSql_(omePadrao)
+        : ("'" + omePadrao.toUpperCase().replace(/'/g, "\\'") + "'");
+      whereOme = "UPPER(TRIM(UNIDADE)) IN (" + inSqlOme + ")";
+    }
+
+    var sql = "SELECT " +
+              (ehTodasOmes ? "UPPER(TRIM(UNIDADE))" : ("'" + omePadrao.replace(/'/g, "\\'") + "'")) + " as ome_raw, " +
+              "UPPER(TRIM(OBJETO)) as material, " +
+              "SUM(CASE WHEN STATUS IS NULL OR TRIM(STATUS) = '' OR UPPER(TRIM(STATUS)) IN ('ARMAZENADO', 'ECD', 'DISPONIVEL') THEN 1 ELSE 0 END) as qtd_armazenado, " +
+              "SUM(CASE WHEN UPPER(TRIM(STATUS)) = 'EM USO' THEN 1 ELSE 0 END) as qtd_em_uso, " +
+              "SUM(CASE WHEN UPPER(TRIM(STATUS)) = 'CONSUMIDO' THEN 1 ELSE 0 END) as qtd_consumido, " +
+              "COALESCE(MAX(COD_EFISCO), '') as cod_efisco " +
+              "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
+              "WHERE " + whereOme + " " +
+              "  AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('BAIXADO', 'DESCARREGADO', 'EXTRAVIADO')) " +
+              "GROUP BY ome_raw, material " +
+              "ORDER BY material ASC, ome_raw ASC";
+
+    var queryResults = executarConsultaBigQuerySegura(sql);
+    var rows = queryResults.rows || [];
+
+    // Busca detalhamento dos destinos ativos ('EM USO') para exibir nas ações/detalhes
+    var mapaDestinosEmUso = {};
+    try {
+      var sqlEmUso = "SELECT " +
+                     (ehTodasOmes ? "UPPER(TRIM(UNIDADE))" : ("'" + omePadrao.replace(/'/g, "\\'") + "'")) + " as ome_raw, " +
+                     "UPPER(TRIM(OBJETO)) as material, " +
+                     "COALESCE(NULLIF(TRIM(SUBUNIDADE), ''), 'SEDE') as sub_ref, " +
+                     "COALESCE(TRIM(SETOR), '') as set_ref, " +
+                     "COALESCE(TRIM(LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario), '') as loc_ref, " +
+                     "COALESCE(TRIM(SE_ACAUTELADO_POSTO_GRAD), '') as posto_ref, " +
+                     "COALESCE(TRIM(SE_ACAUTELADO_NOME_COMPLETO), '') as nome_ref, " +
+                     "COUNT(*) as qtd " +
+                     "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
+                     "WHERE " + whereOme + " AND UPPER(TRIM(STATUS)) = 'EM USO' " +
+                     "GROUP BY ome_raw, material, sub_ref, set_ref, loc_ref, posto_ref, nome_ref " +
+                     "ORDER BY material ASC, set_ref ASC";
+      var resEmUso = executarConsultaBigQuerySegura(sqlEmUso);
+      var rowsEmUso = (resEmUso && resEmUso.rows) ? resEmUso.rows : [];
+      rowsEmUso.forEach(function(ru) {
+        var omeRuRaw = String(ru.f[0].v || "").trim();
+        var omeRuPad = ehTodasOmes ? ((typeof obterOmePadronizada === 'function') ? obterOmePadronizada(omeRuRaw) : omeRuRaw) : omePadrao;
+        var matRu = String(ru.f[1].v || "").trim();
+        if (!matRu || !ehMaterialConsumo_(matRu, mapaDescartaveis)) return;
+        var subRu = String(ru.f[2].v || "").trim();
+        var setRu = String(ru.f[3].v || "").trim();
+        var locRu = String(ru.f[4].v || "").trim();
+        var postoRu = String(ru.f[5].v || "").trim();
+        var nomeRu = String(ru.f[6].v || "").trim();
+        var qtdRu = parseInt(ru.f[7].v || 0, 10);
+        var keyRu = ehTodasOmes ? (omeRuPad.toUpperCase() + "___" + matRu.toUpperCase()) : matRu.toUpperCase();
+        if (!mapaDestinosEmUso[keyRu]) mapaDestinosEmUso[keyRu] = [];
+        var caminhoDestino = [subRu, setRu, (locRu && locRu.toUpperCase() !== setRu.toUpperCase() ? locRu : "")].filter(Boolean).join(" > ");
+        var recebedorFmt = [postoRu, nomeRu].filter(Boolean).join(" ").trim();
+        mapaDestinosEmUso[keyRu].push({
+          subunidade: subRu,
+          viatura: setRu || locRu || subRu,
+          local: locRu,
+          destino: caminhoDestino || "Viatura / Em Uso",
+          recebedor: recebedorFmt || "-",
+          quantidade: qtdRu
+        });
+      });
+    } catch (eDet) {
+      console.warn("Aviso ao detalhar destinos Em Uso de descartáveis: " + eDet.message);
+    }
+
+    var mapaConsolidado = {};
+    var totalArmazenado = 0;
+    var totalEmUso = 0;
+    var totalConsumido = 0;
+
+    rows.forEach(function(r) {
+      var omeRowRaw = String(r.f[0].v || "").trim();
+      var omeRowPadrao = ehTodasOmes
+        ? ((typeof obterOmePadronizada === 'function') ? obterOmePadronizada(omeRowRaw) : omeRowRaw)
+        : omePadrao;
+      var nomeMat = String(r.f[1].v || "").trim();
+      var qtdArm = parseInt(r.f[2].v || 0, 10);
+      var qtdUso = parseInt(r.f[3].v || 0, 10);
+      var qtdCons = parseInt(r.f[4].v || 0, 10);
+      var codEfisco = String(r.f[5].v || "").trim();
+
+      if (!nomeMat || !ehMaterialConsumo_(nomeMat, mapaDescartaveis)) return;
+      if ((qtdArm + qtdUso + qtdCons) <= 0) return;
+
+      var matKey = nomeMat.toUpperCase();
+      var itemKey = ehTodasOmes ? (omeRowPadrao.toUpperCase() + "___" + matKey) : matKey;
+
+      if (!mapaConsolidado[itemKey]) {
+        mapaConsolidado[itemKey] = {
+          ome: omeRowPadrao,
+          material: nomeMat,
+          codEfisco: codEfisco,
+          armazenado: qtdArm,
+          emUso: qtdUso,
+          consumido: qtdCons,
+          total: qtdArm + qtdUso + qtdCons,
+          destinosEmUso: mapaDestinosEmUso[itemKey] || []
+        };
+      } else {
+        mapaConsolidado[itemKey].armazenado += qtdArm;
+        mapaConsolidado[itemKey].emUso += qtdUso;
+        mapaConsolidado[itemKey].consumido += qtdCons;
+        mapaConsolidado[itemKey].total += (qtdArm + qtdUso + qtdCons);
+        if (!mapaConsolidado[itemKey].codEfisco && codEfisco) {
+          mapaConsolidado[itemKey].codEfisco = codEfisco;
+        }
+      }
+
+      totalArmazenado += qtdArm;
+      totalEmUso += qtdUso;
+      totalConsumido += qtdCons;
+    });
+
+    var lista = [];
+    for (var k in mapaConsolidado) {
+      lista.push(mapaConsolidado[k]);
+    }
+
+    lista.sort(function(a, b) {
+      var cmpMat = a.material.localeCompare(b.material);
+      if (cmpMat !== 0) return cmpMat;
+      return (a.ome || "").localeCompare(b.ome || "");
+    });
+
+    return {
+      sucesso: true,
+      ome: ehTodasOmes ? "TODAS" : omePadrao,
+      materiais: lista,
+      resumo: {
+        totalTipos: lista.length,
+        totalArmazenado: totalArmazenado,
+        totalEmUso: totalEmUso,
+        totalConsumido: totalConsumido,
+        totalGeral: totalArmazenado + totalEmUso + totalConsumido
+      }
+    };
+  } catch (err) {
+    console.error("Erro em getMateriaisDescartaveisOme: " + err.message);
+    return {
+      sucesso: false,
+      erro: err.message,
+      materiais: [],
+      resumo: { totalTipos: 0, totalArmazenado: 0, totalEmUso: 0, totalConsumido: 0, totalGeral: 0 }
+    };
+  }
+}
+
+/**
+ * Realiza o pagamento de um Material Descartável para um militar específico.
+ * - Se empregado em Viatura (emViatura === true):
+ *     Status passa para 'EM USO', vincula-se à Subunidade/Viatura/Compartimento escolhido,
+ *     passando a constar na Árvore de Armazenamento e no Checklist.
+ * - Se NÃO for empregado em Viatura (emViatura === false):
+ *     Status passa imediatamente para 'CONSUMIDO'.
+ */
+function pagarMaterialDescartavel(payload) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(25000);
+    if (!payload) throw new Error("Dados do pagamento não informados.");
+
+    var omeRaw = String(payload.ome || "").trim();
+    var omePadrao = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(omeRaw) : omeRaw;
+    var material = String(payload.material || "").trim();
+    var quantidade = parseInt(payload.quantidade, 10) || 0;
+    var emViatura = (payload.emViatura === true || String(payload.emViatura || "").toUpperCase() === "SIM");
+
+    var subunidadeDestino = String(payload.subunidadeDestino || "").trim();
+    var viaturaDestino = String(payload.viaturaDestino || "").trim();
+    var localDestino = String(payload.localDestino || "").trim();
+
+    var postoMilitar = String(payload.postoMilitar || "").trim();
+    var nomeMilitar = String(payload.nomeMilitar || "").trim();
+    var matriculaMilitar = String(payload.matriculaMilitar || "").trim();
+    var cpfMilitar = String(payload.cpfMilitar || "").trim().replace(/\D/g, "");
+    var observacao = String(payload.observacao || "").trim();
+    var cpfOperador = String(payload.cpfOperador || "").trim().replace(/\D/g, "");
+    var nomeOperador = String(payload.nomeOperador || "").trim();
+
+    if (!omePadrao || omePadrao.toUpperCase() === "TODAS") {
+      throw new Error("Selecione a OME específica do material para realizar o pagamento.");
+    }
+    if (!material) throw new Error("Material descartável não especificado.");
+    if (quantidade <= 0) throw new Error("Informe uma quantidade válida maior que zero.");
+    if (!nomeMilitar) throw new Error("Selecione o militar recebedor do material descartável.");
+    if (emViatura && !viaturaDestino) {
+      throw new Error("Como o material será empregado em viatura, é obrigatório selecionar a viatura de destino.");
+    }
+
+    // Identifica operador responsável
+    if (!nomeOperador) {
+      try {
+        var emailOp = Session.getActiveUser().getEmail();
+        var userOp = emailOp ? verificarPermissaoUsuario(emailOp) : null;
+        if (userOp && userOp.nome) {
+          nomeOperador = userOp.nome;
+          if (!cpfOperador && userOp.cpf) cpfOperador = String(userOp.cpf).replace(/\D/g, "");
+        }
+      } catch (eOp) {}
+    }
+    if (!nomeOperador) nomeOperador = "Operador de Estoque";
+
+    function escSqlDesc_(t) {
+      return String(t || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").trim();
+    }
+
+    var inSqlOme = (typeof obterVariacoesOmeParaSql_ === 'function')
+      ? obterVariacoesOmeParaSql_(omePadrao)
+      : ("'" + escSqlDesc_(omePadrao.toUpperCase()) + "'");
+
+    // 1. Busca os itens disponíveis com status ARMAZENADO (ou legado ECD/DISPONIVEL/vazio) na OME
+    var sqlBusca = "SELECT ITEM, COALESCE(STATUS, 'ARMAZENADO'), COALESCE(SUBUNIDADE, 'SEDE'), COALESCE(SETOR, ''), COALESCE(LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario, '') " +
+                   "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
+                   "WHERE UPPER(TRIM(UNIDADE)) IN (" + inSqlOme + ") " +
+                   "  AND UPPER(TRIM(OBJETO)) = UPPER(TRIM('" + escSqlDesc_(material) + "')) " +
+                   "  AND (STATUS IS NULL OR TRIM(STATUS) = '' OR UPPER(TRIM(STATUS)) IN ('ARMAZENADO', 'ECD', 'DISPONIVEL')) " +
+                   "ORDER BY ITEM ASC LIMIT " + quantidade;
+
+    var resBusca = executarConsultaBigQuerySegura(sqlBusca);
+    var rowsBusca = (resBusca && resBusca.rows) ? resBusca.rows : [];
+
+    if (rowsBusca.length < quantidade) {
+      throw new Error("Quantidade indisponível em estoque armazenado. Disponível: " + rowsBusca.length + " un., solicitado: " + quantidade + " un.");
+    }
+
+    var itensSelecionados = [];
+    rowsBusca.forEach(function(r) {
+      itensSelecionados.push({
+        item: String((r.f[0] && r.f[0].v) || "").trim(),
+        statusAnterior: String((r.f[1] && r.f[1].v) || "ARMAZENADO").trim(),
+        origemLocal: [r.f[2].v, r.f[3].v, r.f[4].v].filter(Boolean).join(" > ") || "SEDE"
+      });
+    });
+
+    var idsSql = itensSelecionados.map(function(it) { return "'" + escSqlDesc_(it.item) + "'"; }).join(",");
+    var novoStatus = emViatura ? "EM USO" : "CONSUMIDO";
+    var dataHoraBr = Utilities.formatDate(new Date(), "America/Recife", "dd/MM/yyyy HH:mm");
+    var identificacaoRecebedor = cpfMilitar || (matriculaMilitar ? ("Mat: " + matriculaMilitar) : "S/CPF");
+    var nomeRecebedorCompleto = [postoMilitar, nomeMilitar].filter(Boolean).join(" ").trim();
+
+    var destinoFormatado = emViatura
+      ? [subunidadeDestino || "SEDE", viaturaDestino, (localDestino && localDestino.toUpperCase() !== viaturaDestino.toUpperCase() ? localDestino : "")].filter(Boolean).join(" > ")
+      : "Consumido (Fora de Viatura)";
+
+    var notaObs = emViatura
+      ? (" | [DESCARTÁVEL EM USO - " + dataHoraBr + "] Pago a " + nomeRecebedorCompleto + " (Viatura: " + destinoFormatado + ") por " + nomeOperador + (observacao ? (" | Obs: " + observacao) : ""))
+      : (" | [DESCARTÁVEL CONSUMIDO - " + dataHoraBr + "] Pago a " + nomeRecebedorCompleto + " (Uso fora de viatura) por " + nomeOperador + (observacao ? (" | Obs: " + observacao) : ""));
+
+    var sqlUpdate = "";
+    if (emViatura) {
+      var subSql = escSqlDesc_(subunidadeDestino || "SEDE");
+      var setSql = escSqlDesc_(viaturaDestino);
+      var locSql = localDestino ? ("'" + escSqlDesc_(localDestino) + "'") : "NULL";
+
+      sqlUpdate = "UPDATE `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` SET " +
+                  "STATUS = 'EM USO', " +
+                  "SUBUNIDADE = '" + subSql + "', " +
+                  "SETOR = '" + setSql + "', " +
+                  "LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario = " + locSql + ", " +
+                  "SE_ACAUTELADO_POSTO_GRAD = '" + escSqlDesc_(postoMilitar) + "', " +
+                  "SE_ACAUTELADO_NOME_COMPLETO = '" + escSqlDesc_(nomeMilitar) + "', " +
+                  "SE_ACAUTELADO_CPF = '" + escSqlDesc_(identificacaoRecebedor) + "', " +
+                  "OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material = CONCAT(COALESCE(OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material, ''), '" + escSqlDesc_(notaObs) + "') " +
+                  "WHERE ITEM IN (" + idsSql + ")";
+    } else {
+      sqlUpdate = "UPDATE `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` SET " +
+                  "STATUS = 'CONSUMIDO', " +
+                  "SE_ACAUTELADO_POSTO_GRAD = '" + escSqlDesc_(postoMilitar) + "', " +
+                  "SE_ACAUTELADO_NOME_COMPLETO = '" + escSqlDesc_(nomeMilitar) + "', " +
+                  "SE_ACAUTELADO_CPF = '" + escSqlDesc_(identificacaoRecebedor) + "', " +
+                  "OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material = CONCAT(COALESCE(OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material, ''), '" + escSqlDesc_(notaObs) + "') " +
+                  "WHERE ITEM IN (" + idsSql + ")";
+    }
+
+    executarEscritaBigQuerySegura(sqlUpdate);
+
+    // Registra histórico de movimentação
+    try {
+      var idDocRef = "DESC-" + new Date().getTime();
+      var eventosMov = itensSelecionados.map(function(it) {
+        return {
+          item: it.item,
+          objeto: material,
+          nPatrimonio: "",
+          tipoEvento: emViatura ? "PAGAMENTO_DESCARTAVEL_VIATURA" : "CONSUMO_DESCARTAVEL",
+          origemUnidade: omePadrao,
+          origemLocal: it.origemLocal,
+          destinoUnidade: omePadrao,
+          destinoLocal: destinoFormatado,
+          statusAnterior: it.statusAnterior,
+          statusNovo: novoStatus,
+          responsavelNome: nomeOperador,
+          responsavelCpf: cpfOperador || "-",
+          documentoRef: idDocRef,
+          observacao: "Pago a " + nomeRecebedorCompleto + " (" + identificacaoRecebedor + ")" + (emViatura ? (" | Destino: " + destinoFormatado) : " | Emprego fora de viatura (Consumido)") + (observacao ? (" | " + observacao) : "")
+        };
+      });
+      registrarHistoricoMovimentacao(eventosMov);
+    } catch (eHist) {
+      console.warn("Aviso ao registrar histórico de pagamento descartável: " + eHist.message);
+    }
+
+    if (typeof invalidarCacheArmazenamentoOme_ === 'function') {
+      invalidarCacheArmazenamentoOme_(omePadrao);
+    }
+
+    try {
+      registrarLogAuditoria(
+        "PAGAMENTO_DESCARTAVEL",
+        "Pagou " + quantidade + " un. de '" + material + "' na OME " + omePadrao + " para " + nomeRecebedorCompleto + " -> Status: " + novoStatus + (emViatura ? (" (" + destinoFormatado + ")") : " (Fora de viatura)")
+      );
+    } catch (eLog) {}
+
+    return {
+      sucesso: true,
+      novoStatus: novoStatus,
+      quantidade: itensSelecionados.length,
+      destino: destinoFormatado,
+      itens: itensSelecionados.map(function(it) { return it.item; }),
+      mensagem: emViatura
+        ? ("Pagamento registrado! " + itensSelecionados.length + " un. de " + material + " agora constam EM USO em " + destinoFormatado + " (Árvore e Checklist).")
+        : ("Pagamento registrado! " + itensSelecionados.length + " un. de " + material + " alteradas para CONSUMIDO.")
+    };
+  } catch (err) {
+    console.error("Erro em pagarMaterialDescartavel: " + err.message);
+    return { sucesso: false, erro: err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (eLock) {}
+  }
+}
+
+/**
+ * Sinaliza a reposição de um Material Descartável (EM USO) durante o preenchimento do Checklist.
+ * Altera imediatamente o status do(s) item(ns) para 'CONSUMIDO' no BigQuery, registra em tb_CheckList
+ * e grava o evento na linha do tempo de movimentações.
+ */
+function sinalizarReposicaoDescartavel(payload) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+    if (!payload) throw new Error("Dados da sinalização de reposição não recebidos.");
+
+    var itensIds = [];
+    if (Array.isArray(payload.itensIds) && payload.itensIds.length > 0) {
+      itensIds = payload.itensIds.map(function(id) { return String(id || "").trim(); }).filter(Boolean);
+    } else if (payload.itemId) {
+      itensIds = [String(payload.itemId).trim()];
+    }
+
+    if (itensIds.length === 0) throw new Error("Nenhum item descartável informado para sinalizar reposição.");
+
+    var cpfInspetor = String(payload.cpfInspetor || "").trim().replace(/\D/g, "");
+    var nomeInspetor = String(payload.nomeInspetor || "").trim();
+    var observacao = String(payload.observacao || "").trim();
+
+    if (!nomeInspetor) {
+      try {
+        var emailInsp = Session.getActiveUser().getEmail();
+        var uInsp = emailInsp ? verificarPermissaoUsuario(emailInsp) : null;
+        if (uInsp && uInsp.nome) {
+          nomeInspetor = uInsp.nome;
+          if (!cpfInspetor && uInsp.cpf) cpfInspetor = String(uInsp.cpf).replace(/\D/g, "");
+        }
+      } catch (eInsp) {}
+    }
+    if (!nomeInspetor) nomeInspetor = "Inspetor de Checklist";
+
+    function escSqlRep_(t) {
+      return String(t || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").trim();
+    }
+
+    var idsSql = itensIds.map(function(id) { return "'" + escSqlRep_(id) + "'"; }).join(",");
+
+    // Consulta metadados reais no BigQuery para consistência de OME/Subunidade/Local
+    var sqlInfo = "SELECT ITEM, OBJETO, UNIDADE, SUBUNIDADE, SETOR, LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario, STATUS " +
+                  "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
+                  "WHERE ITEM IN (" + idsSql + ")";
+    var resInfo = executarConsultaBigQuerySegura(sqlInfo);
+    var rowsInfo = (resInfo && resInfo.rows) ? resInfo.rows : [];
+
+    if (rowsInfo.length === 0) {
+      throw new Error("Item descartável não encontrado na base de dados.");
+    }
+
+    var agora = new Date();
+    var dataHoraBr = Utilities.formatDate(agora, "America/Recife", "dd/MM/yyyy HH:mm");
+    var dataIsoLocal = Utilities.formatDate(agora, "America/Recife", "yyyy-MM-dd'T'HH:mm:ss") + "-03:00";
+    var idLogBase = "REP-" + agora.getTime();
+
+    var notaObs = " | [REPOSIÇÃO SINALIZADA - " + dataHoraBr + "] Alterado para CONSUMIDO via Checklist por " + nomeInspetor + (observacao ? (" | Motivo: " + observacao) : "");
+
+    // 1. Atualiza status para CONSUMIDO na tb_Inventario
+    var sqlUpdate = "UPDATE `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` SET " +
+                    "STATUS = 'CONSUMIDO', " +
+                    "OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material = CONCAT(COALESCE(OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material, ''), '" + escSqlRep_(notaObs) + "') " +
+                    "WHERE ITEM IN (" + idsSql + ")";
+    executarEscritaBigQuerySegura(sqlUpdate);
+
+    // 2. Registra no tb_CheckList e na tb_Movimentacoes
+    var omesAfetadas = {};
+    var eventosMov = [];
+    var insertsChecklist = [];
+
+    rowsInfo.forEach(function(r, idx) {
+      var codItem = String((r.f[0] && r.f[0].v) || "").trim();
+      var objNome = String((r.f[1] && r.f[1].v) || payload.objeto || "").trim();
+      var unidRaw = String((r.f[2] && r.f[2].v) || payload.unidade || "").trim();
+      var omePad = (typeof obterOmePadronizada === 'function' && unidRaw) ? obterOmePadronizada(unidRaw) : (unidRaw || "DLOG");
+      var subItem = String((r.f[3] && r.f[3].v) || payload.subunidade || "SEDE").trim();
+      var setItem = String((r.f[4] && r.f[4].v) || "").trim();
+      var locItem = String((r.f[5] && r.f[5].v) || "").trim();
+      var stAnt = String((r.f[6] && r.f[6].v) || "EM USO").trim();
+      var localFmt = String(payload.localizacao || [subItem, setItem, (locItem && locItem !== setItem ? locItem : "")].filter(Boolean).join(" > ") || "SEDE").trim();
+
+      omesAfetadas[omePad] = true;
+
+      var relatoRep = "REPOSIÇÃO SINALIZADA - Material descartável consumido" + (observacao ? (" (" + observacao + ")") : "");
+      insertsChecklist.push(
+        "INSERT INTO `" + PROJECT_ID + "." + DATASET_ID + ".tb_CheckList` " +
+        "(ID_TICKET_OU_LOG, DATA_HORA, CPF_INSPETOR, OME, SUBUNIDADE, ITEM_ID, MATERIAL, LOCALIZACAO, AVARIA_RELATADA, STATUS_TICKET) " +
+        "VALUES ('" + escSqlRep_(idLogBase + "-" + (idx + 1)) + "', CAST('" + escSqlRep_(dataIsoLocal) + "' AS TIMESTAMP), '" + escSqlRep_(cpfInspetor || "-") + "', '" + escSqlRep_(omePad) + "', '" + escSqlRep_(subItem) + "', '" + escSqlRep_(codItem) + "', '" + escSqlRep_(objNome) + "', '" + escSqlRep_(localFmt) + "', '" + escSqlRep_(relatoRep) + "', 'REPOSICAO_DESCARTAVEL')"
+      );
+
+      eventosMov.push({
+        item: codItem,
+        objeto: objNome,
+        nPatrimonio: "",
+        tipoEvento: "REPOSICAO_DESCARTAVEL",
+        origemUnidade: omePad,
+        origemLocal: localFmt,
+        destinoUnidade: omePad,
+        destinoLocal: localFmt,
+        statusAnterior: stAnt,
+        statusNovo: "CONSUMIDO",
+        responsavelNome: nomeInspetor,
+        responsavelCpf: cpfInspetor || "-",
+        documentoRef: idLogBase,
+        observacao: relatoRep
+      });
+    });
+
+    try {
+      insertsChecklist.forEach(function(qChk) {
+        executarEscritaBigQuerySegura(qChk);
+      });
+    } catch (eChk) {
+      console.warn("Aviso ao gravar reposição em tb_CheckList: " + eChk.message);
+    }
+
+    try {
+      registrarHistoricoMovimentacao(eventosMov);
+    } catch (eMov) {
+      console.warn("Aviso ao gravar histórico de reposição descartável: " + eMov.message);
+    }
+
+    if (typeof invalidarCacheArmazenamentoOme_ === 'function') {
+      for (var omeKey in omesAfetadas) {
+        invalidarCacheArmazenamentoOme_(omeKey);
+      }
+    }
+
+    try {
+      registrarLogAuditoria(
+        "REPOSICAO_DESCARTAVEL",
+        "Sinalizou reposição de " + rowsInfo.length + " item(ns) descartável(is) [" + itensIds.join(", ") + "] -> Status alterado para CONSUMIDO por " + nomeInspetor
+      );
+    } catch (eLog) {}
+
+    return {
+      sucesso: true,
+      itensAtualizados: itensIds,
+      novoStatus: "CONSUMIDO",
+      mensagem: "Reposição sinalizada com sucesso! O material descartável foi alterado para o status CONSUMIDO."
+    };
+  } catch (err) {
+    console.error("Erro em sinalizarReposicaoDescartavel: " + err.message);
+    return { sucesso: false, erro: err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (eLock) {}
+  }
 }
 
 /**
@@ -11213,7 +11745,7 @@ function getItensDisponiveisCintParaDespacho(processoSei, material) {
               "AND UPPER(TRIM(SUBUNIDADE)) = 'SEDE' " +
               "AND (SETOR IS NULL OR TRIM(SETOR) = '' OR TRIM(SETOR) = '-') " +
               "AND " + condicaoObjeto + " " +
-              "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL')) " +
+              "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL', 'ARMAZENADO')) " +
               "AND UPPER(TRIM(STATUS)) != 'EXTRAVIADO' ";
 
     if (seiPuro && seiPuro !== "N/I") {
@@ -11232,7 +11764,7 @@ function getItensDisponiveisCintParaDespacho(processoSei, material) {
                   "AND UPPER(TRIM(SUBUNIDADE)) = 'SEDE' " +
                   "AND (SETOR IS NULL OR TRIM(SETOR) = '' OR TRIM(SETOR) = '-') " +
                   "AND " + condicaoObjeto + " " +
-                  "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL')) " +
+                  "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL', 'ARMAZENADO')) " +
                   "AND UPPER(TRIM(STATUS)) != 'EXTRAVIADO' " +
                   "ORDER BY ITEM ASC";
       var resFb = executarConsultaBigQuerySegura(sqlFb);
@@ -11405,7 +11937,7 @@ function gerarTicketDistribuicaoDpl(dadosTicket) {
                    "AND UPPER(TRIM(SUBUNIDADE)) = 'SEDE' " +
                    "AND (SETOR IS NULL OR TRIM(SETOR) = '' OR TRIM(SETOR) = '-') " +
                    "AND UPPER(TRIM(OBJETO)) = UPPER(TRIM('" + materialClean + "')) " +
-                   "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL')) " +
+                   "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL', 'ARMAZENADO')) " +
                    "AND UPPER(TRIM(STATUS)) != 'EXTRAVIADO' ";
 
     if (seiPuro && seiPuro !== "N/I") {
@@ -11431,7 +11963,7 @@ function gerarTicketDistribuicaoDpl(dadosTicket) {
                        "AND UPPER(TRIM(SUBUNIDADE)) = 'SEDE' " +
                        "AND (SETOR IS NULL OR TRIM(SETOR) = '' OR TRIM(SETOR) = '-') " +
                        "AND UPPER(TRIM(OBJETO)) = UPPER(TRIM('" + materialClean + "')) " +
-                       "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL')) " +
+                       "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL', 'ARMAZENADO')) " +
                        "AND UPPER(TRIM(STATUS)) != 'EXTRAVIADO' " +
                        "ORDER BY ITEM ASC";
       var resBuscaFb = executarConsultaBigQuerySegura(sqlBuscaFb);
@@ -12828,6 +13360,7 @@ function importarLoteExcelBigQuery(registros, proximoNumeroFornecido, registrarL
     var todosItensAInserir = [];
     var todosEventosAInserir = [];
     var baseTimestamp = new Date().getTime();
+    var mapaConsumoImport = (typeof obterMapaClassificacaoConsumo_ === 'function') ? obterMapaClassificacaoConsumo_() : {};
 
     for (var j = 0; j < registrosNormalizados.length; j++) {
       var itemNorm = registrosNormalizados[j];
@@ -12864,6 +13397,12 @@ function importarLoteExcelBigQuery(registros, proximoNumeroFornecido, registrarL
       var setor = itemNorm.setor || "";
       var local = itemNorm.local || "";
       var status = itemNorm.status || "ECD";
+      if (typeof ehMaterialConsumo_ === 'function' && ehMaterialConsumo_(material, mapaConsumoImport)) {
+        var stDescImp = String(status || "").trim().toUpperCase();
+        if (stDescImp !== "EM USO" && stDescImp !== "CONSUMIDO") {
+          status = "ARMAZENADO";
+        }
+      }
       var patrimonio = itemNorm.patrimonio || "";
       var sei = itemNorm.sei || "";
       var efisco = itemNorm.efisco || "";
@@ -14655,6 +15194,8 @@ function confirmarRecebimentoRemessa(idRemessa, cpfRecebedor, nomeRecebedor, dad
     }
 
     var eventosRecebimento = [];
+    var ehRemessaDescartavel = (typeof ehMaterialConsumo_ === 'function' && ehMaterialConsumo_(remessaObj.material));
+    var statusBomRecebimento = ehRemessaDescartavel ? "ARMAZENADO" : "ECD";
 
     // 1. CASO SEJA MOVIMENTAÇÃO INTERNA NA MESMA OME
     if (remessaObj.referenciaSei.indexOf("INTERNAL_TREE:") === 0) {
@@ -14679,7 +15220,7 @@ function confirmarRecebimentoRemessa(idRemessa, cpfRecebedor, nomeRecebedor, dad
                            "SUBUNIDADE = '" + subDest + "', " +
                            "SETOR = " + setDest + ", " +
                            "LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario = " + locDest + ", " +
-                           "STATUS = 'ECD' " +
+                           "STATUS = '" + statusBomRecebimento + "' " +
                            "WHERE ITEM IN (" + listaSqlEcd + ")";
         executarConsultaBigQuerySegura(sqlUpdateEcd, true);
 
@@ -14687,9 +15228,9 @@ function confirmarRecebimentoRemessa(idRemessa, cpfRecebedor, nomeRecebedor, dad
           eventosRecebimento.push({
             item: code, objeto: remessaObj.material, nPatrimonio: "", tipoEvento: "RECEBIMENTO_REMESSA",
             origemUnidade: remessaObj.omeOrigem, origemLocal: "-", destinoUnidade: remessaObj.omeDestino,
-            destinoLocal: localFormatadoInterno, statusAnterior: "-", statusNovo: "ECD",
+            destinoLocal: localFormatadoInterno, statusAnterior: "-", statusNovo: statusBomRecebimento,
             responsavelNome: nomeRecebedor, responsavelCpf: cpfRecebedor, documentoRef: idRemessa,
-            observacao: "Recebido em ECD na remessa interna"
+            observacao: "Recebido em " + statusBomRecebimento + " na remessa interna"
           });
         });
       }
@@ -14768,7 +15309,7 @@ function confirmarRecebimentoRemessa(idRemessa, cpfRecebedor, nomeRecebedor, dad
           var locDestinoFinal = (omeDestClean === "CINT") ? "'Estoque'" : "NULL";
           var sqlUpdateTransfEcd = "UPDATE `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` SET " +
                                   "UNIDADE = '" + omeDestClean + "', SUBUNIDADE = 'SEDE', SETOR = " + setorDestinoFinal + ", LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario = " + locDestinoFinal + ", " +
-                                  "STATUS = 'ECD' " +
+                                  "STATUS = '" + statusBomRecebimento + "' " +
                                   "WHERE ITEM IN (" + listaSqlEcdT + ")";
           executarConsultaBigQuerySegura(sqlUpdateTransfEcd, true);
 
@@ -14776,9 +15317,9 @@ function confirmarRecebimentoRemessa(idRemessa, cpfRecebedor, nomeRecebedor, dad
             eventosRecebimento.push({
               item: code, objeto: remessaObj.material, nPatrimonio: "", tipoEvento: "RECEBIMENTO_REMESSA",
               origemUnidade: (omeOrigemClean || "CINT"), origemLocal: "SEDE", destinoUnidade: omeDestClean,
-              destinoLocal: "SEDE", statusAnterior: "-", statusNovo: "ECD",
+              destinoLocal: "SEDE", statusAnterior: "-", statusNovo: statusBomRecebimento,
               responsavelNome: nomeRecebedor, responsavelCpf: cpfRecebedor, documentoRef: idRemessa,
-              observacao: "Recebimento confirmado em bom estado (ECD) na OME " + omeDestClean
+              observacao: "Recebimento confirmado (" + statusBomRecebimento + ") na OME " + omeDestClean
             });
           });
         }
@@ -14871,7 +15412,7 @@ function confirmarRecebimentoRemessa(idRemessa, cpfRecebedor, nomeRecebedor, dad
                          "AND UPPER(TRIM(SUBUNIDADE)) = 'SEDE' " +
                          "AND (SETOR IS NULL OR TRIM(SETOR) = '' OR TRIM(SETOR) = '-') " +
                          "AND UPPER(TRIM(OBJETO)) = UPPER(TRIM('" + materialClean + "')) " +
-                         "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL')) " +
+                         "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL', 'ARMAZENADO')) " +
                          "AND UPPER(TRIM(STATUS)) != 'EXTRAVIADO' " +
                          condicaoExcluirComprometidos;
 
@@ -14897,7 +15438,7 @@ function confirmarRecebimentoRemessa(idRemessa, cpfRecebedor, nomeRecebedor, dad
                                    "AND UPPER(TRIM(SUBUNIDADE)) = 'SEDE' " +
                                    "AND (SETOR IS NULL OR TRIM(SETOR) = '' OR TRIM(SETOR) = '-') " +
                                    "AND UPPER(TRIM(OBJETO)) = UPPER(TRIM('" + materialClean + "')) " +
-                                   "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL')) " +
+                                   "AND (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'SCD', 'DISPONIVEL', 'ARMAZENADO')) " +
                                    "AND UPPER(TRIM(STATUS)) != 'EXTRAVIADO' " +
                                    condicaoExcluirComprometidos +
                                    "ORDER BY ITEM ASC LIMIT " + totalNecessario;
@@ -14922,7 +15463,7 @@ function confirmarRecebimentoRemessa(idRemessa, cpfRecebedor, nomeRecebedor, dad
           var locDestinoFbEcd = (omeDestClean === "CINT") ? "'Estoque'" : "NULL";
           var sqlUpdateCintEcd = "UPDATE `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` SET " +
                                  "UNIDADE = '" + omeDestClean + "', SUBUNIDADE = 'SEDE', SETOR = " + setorDestinoFbEcd + ", LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario = " + locDestinoFbEcd + ", " +
-                                 "STATUS = 'ECD' " +
+                                 "STATUS = '" + statusBomRecebimento + "' " +
                                  "WHERE ITEM IN (" + listaSqlEcdC + ")";
           executarConsultaBigQuerySegura(sqlUpdateCintEcd, true);
 
@@ -14930,9 +15471,9 @@ function confirmarRecebimentoRemessa(idRemessa, cpfRecebedor, nomeRecebedor, dad
             eventosRecebimento.push({
               item: code, objeto: remessaObj.material, nPatrimonio: "", tipoEvento: "RECEBIMENTO_REMESSA",
               origemUnidade: "CINT", origemLocal: "SEDE", destinoUnidade: omeDestClean,
-              destinoLocal: "SEDE", statusAnterior: "-", statusNovo: "ECD",
+              destinoLocal: "SEDE", statusAnterior: "-", statusNovo: statusBomRecebimento,
               responsavelNome: nomeRecebedor, responsavelCpf: cpfRecebedor, documentoRef: idRemessa,
-              observacao: "Recebimento de distribuição CINT em bom estado (ECD)"
+              observacao: "Recebimento de distribuição CINT (" + statusBomRecebimento + ")"
             });
           });
         }
@@ -15868,7 +16409,7 @@ function getItensDisponiveisParaCautela(omeUsuario, perfilUsuario, omeFiltroAdmi
     var sql = "SELECT ITEM, OBJETO, UNIDADE, SUBUNIDADE, SETOR, LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario, N_PATRIMONIO, STATUS " +
               "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
               "WHERE (STATUS IS NULL OR UPPER(TRIM(STATUS)) IN ('ECD', 'DISPONIVEL')) " +
-              "  AND UPPER(TRIM(COALESCE(STATUS, 'ECD'))) NOT IN ('ACAUTELADO', 'EXTRAVIADO', 'SCD', 'BAIXADO') ";
+              "  AND UPPER(TRIM(COALESCE(STATUS, 'ECD'))) NOT IN ('ACAUTELADO', 'EXTRAVIADO', 'SCD', 'BAIXADO', 'ARMAZENADO', 'EM USO', 'CONSUMIDO') ";
 
     if (ehAdmin) {
       if (omeFiltroAdmin && omeFiltroAdmin !== "TODAS" && omeFiltroAdmin.trim() !== "") {
@@ -15888,9 +16429,15 @@ function getItensDisponiveisParaCautela(omeUsuario, perfilUsuario, omeFiltroAdmi
     var res = executarConsultaBigQuerySegura(sql);
     var rows = res.rows || [];
     var lista = [];
+    var mapaDescartaveisCautela = (typeof obterMapaClassificacaoConsumo_ === 'function') ? obterMapaClassificacaoConsumo_() : {};
 
     rows.forEach(function(r) {
       if (!r || !r.f) return;
+      var objetoNomeCaut = String((r.f[1] && r.f[1].v) || "").trim();
+      // Materiais descartáveis seguem o fluxo exclusivo de Pagamento na aba Armazenamento > Materiais Descartáveis
+      if (objetoNomeCaut && typeof ehMaterialConsumo_ === 'function' && ehMaterialConsumo_(objetoNomeCaut, mapaDescartaveisCautela)) {
+        return;
+      }
       var subunidadeBruta = (r.f[3] && r.f[3].v) ? String(r.f[3].v).trim() : "SEDE";
       var setorBruto = (r.f[4] && r.f[4].v) ? String(r.f[4].v).trim() : "";
       var locEspBruta = (r.f[5] && r.f[5].v) ? String(r.f[5].v).trim() : "";
@@ -17432,7 +17979,7 @@ function getItensParaChecklist(omeUsuario, perfilUsuario, omeFiltroAdmin, subuni
     // 2. Consulta BigQuery para obter materiais da OME
     var sql = "SELECT ITEM, OBJETO, UNIDADE, SUBUNIDADE, SETOR, LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario, N_PATRIMONIO, STATUS, OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material " +
               "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
-              "WHERE (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('EXTRAVIADO', 'ACAUTELADO', 'BAIXADO', 'DESCARREGADO')) ";
+              "WHERE (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('EXTRAVIADO', 'ACAUTELADO', 'BAIXADO', 'DESCARREGADO', 'ARMAZENADO', 'CONSUMIDO')) ";
 
     var inOme = (typeof obterVariacoesOmeParaSql_ === 'function') ? obterVariacoesOmeParaSql_(omePadrao) : ("'" + omePadrao.replace(/'/g, "\\'") + "'");
     sql += "AND (UPPER(TRIM(UNIDADE)) IN (" + inOme + ") ";
@@ -17483,6 +18030,7 @@ function getItensParaChecklist(omeUsuario, perfilUsuario, omeFiltroAdmin, subuni
     var res = executarConsultaBigQuerySegura(sql);
     var rows = res.rows || [];
     var lista = [];
+    var mapaDescartaveisChecklist = (typeof obterMapaClassificacaoConsumo_ === 'function') ? obterMapaClassificacaoConsumo_() : {};
 
     var normComp_ = function(t) {
       return String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
@@ -17491,6 +18039,13 @@ function getItensParaChecklist(omeUsuario, perfilUsuario, omeFiltroAdmin, subuni
     rows.forEach(function(r) {
       if (!r || !r.f) return;
       var obj = String((r.f[1] && r.f[1].v) || "").trim();
+      var stRowRaw = String((r.f[7] && r.f[7].v) || "ECD").trim().toUpperCase();
+
+      // Materiais descartáveis só entram no checklist quando estão com status 'EM USO'
+      var ehDescItem = (typeof ehMaterialConsumo_ === 'function' && ehMaterialConsumo_(obj, mapaDescartaveisChecklist));
+      if (ehDescItem && stRowRaw !== "EM USO") {
+        return;
+      }
 
       // REGRA: A viatura em si é um SETOR (onde materiais são acondicionados), NÃO um MATERIAL a ser inspecionado por avaria na lista de itens
       if ((typeof identificarSeObjetoEhViatura_ === 'function' && identificarSeObjetoEhViatura_(obj)) ||
@@ -17563,7 +18118,8 @@ function getItensParaChecklist(omeUsuario, perfilUsuario, omeFiltroAdmin, subuni
         chaveLocalizacaoSetor: chaveLocalizacaoSetor,
         patrimonio: String((r.f[6] && r.f[6].v) || "-"),
         status: String((r.f[7] && r.f[7].v) || "ECD"),
-        observacao: String((r.f[8] && r.f[8].v) || "")
+        observacao: String((r.f[8] && r.f[8].v) || ""),
+        isDescartavel: ehDescItem
       });
     });
 
@@ -17593,7 +18149,7 @@ function getDadosChecklistPublico(omeParam, subParam, setorParam) {
 
     var sql = "SELECT ITEM, OBJETO, UNIDADE, SUBUNIDADE, SETOR, LOCALIZACAO_ESPCIFICA_NA_OME_Se_Necessario, N_PATRIMONIO, STATUS, OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material " +
               "FROM `" + PROJECT_ID + "." + DATASET_ID + "." + TABELA_ID + "` " +
-              "WHERE 1=1 ";
+              "WHERE (STATUS IS NULL OR UPPER(TRIM(STATUS)) NOT IN ('BAIXADO', 'DESCARREGADO', 'ARMAZENADO', 'CONSUMIDO')) ";
 
     // Filtro de OME
     if (omePadrao && omePadrao.toUpperCase() !== "TODAS" && omePadrao.toUpperCase() !== "TODAS AS OMES") {
@@ -17642,6 +18198,7 @@ function getDadosChecklistPublico(omeParam, subParam, setorParam) {
     var contEcd = 0;
     var contAcautelado = 0;
     var contScd = 0;
+    var mapaDescartaveisPub = (typeof obterMapaClassificacaoConsumo_ === 'function') ? obterMapaClassificacaoConsumo_() : {};
 
     rows.forEach(function(r) {
       if (!r || !r.f) return;
@@ -17662,8 +18219,13 @@ function getDadosChecklistPublico(omeParam, subParam, setorParam) {
       var st = String((r.f[7] && r.f[7].v) || "ECD").trim().toUpperCase();
       var obs = String((r.f[8] && r.f[8].v) || "");
 
-      if (st === "ECD" || st === "DISPONÍVEL" || st === "DISPONIVEL") {
-        st = "ECD";
+      var ehDescPub = (typeof ehMaterialConsumo_ === 'function' && ehMaterialConsumo_(obj, mapaDescartaveisPub));
+      if (ehDescPub && st !== "EM USO") {
+        return;
+      }
+
+      if (st === "ECD" || st === "DISPONÍVEL" || st === "DISPONIVEL" || st === "EM USO") {
+        if (st !== "EM USO") st = "ECD";
         contEcd++;
       } else if (st === "ACAUTELADO") {
         contAcautelado++;
@@ -17682,7 +18244,8 @@ function getDadosChecklistPublico(omeParam, subParam, setorParam) {
         localEspecifico: loc,
         patrimonio: patr,
         status: st,
-        observacao: obs
+        observacao: obs,
+        isDescartavel: ehDescPub
       });
     });
 
