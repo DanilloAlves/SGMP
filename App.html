@@ -5533,12 +5533,6 @@
 
     const chave = String(chavePermissao || '').trim().toLowerCase();
 
-    // Permissões EXCLUSIVAS de Administrador (nunca concedidas a Comandante ou outros perfis)
-    const adminOnlyPerms = ['aba_logs', 'materiais_provisorios', 'tickets_distribuicao', 'aprovar_doacoes', 'selecionar_todas_omes'];
-    if (adminOnlyPerms.includes(chave) && !ehAdminGlobal()) {
-      return false;
-    }
-
     if (ehComandanteGlobal()) {
       const permsComandante = [
         "movimentar_arvore", "gerenciar_locais", "alterar_status", "editar_materiais", "descarregar_material", 
@@ -5547,6 +5541,9 @@
         "abertura_chamados", "visualizar_dashboard", "base_dados"
       ];
       if (permsComandante.includes(chave)) return true;
+      // Comandante nunca recebe automaticamente permissões restritas da administração
+      const bloqueadasComandante = ['aba_logs', 'materiais_provisorios', 'tickets_distribuicao', 'aprovar_doacoes', 'selecionar_todas_omes'];
+      if (bloqueadasComandante.includes(chave)) return false;
     }
 
     const u = (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual) ? usuarioSessaoAtual : ((typeof USUARIO_INJETADO !== 'undefined') ? USUARIO_INJETADO : null);
@@ -5889,7 +5886,7 @@
     }
     const menuLogsEl = document.getElementById('menu-logs');
     if (menuLogsEl) {
-      menuLogsEl.style.display = ehAdmin ? 'flex' : 'none';
+      menuLogsEl.style.display = (ehAdmin || (typeof temPermissao === 'function' && temPermissao('aba_logs'))) ? 'flex' : 'none';
     }
 
     const menuCintEl = document.getElementById('menu-cint');
@@ -26187,9 +26184,11 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         aoMudarPerfilModalEdicao(pSel);
       },
       preConfirm: () => {
+        const popup = (typeof Swal !== 'undefined' && typeof Swal.getPopup === 'function') ? Swal.getPopup() : document;
+        const raizModal = popup || document;
         const novoPerfil = document.getElementById('editPerfil').value;
-        const checks = document.querySelectorAll('.check-permissao-custom:checked');
-        const permsSelecionadas = Array.from(checks).map(c => c.value);
+        const checks = raizModal.querySelectorAll('.check-permissao-custom:checked');
+        const permsSelecionadas = Array.from(checks).map(c => String(c.value || '').trim().toLowerCase()).filter(Boolean);
 
         return {
           novaOme: document.getElementById('editOme').value,
@@ -26253,7 +26252,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
             }
           })
           .withFailureHandler(err => Swal.fire('Erro', err.message, 'error'))
-          .atualizarUsuario(u.linhaOriginal, res.value.novaOme, res.value.novoPerfil, res.value.novoStatus, res.value.novaSubunidade, res.value.novasPermissoes, omeLogada, perfilLogado);
+          .atualizarUsuario(u.linhaOriginal, res.value.novaOme, res.value.novoPerfil, res.value.novoStatus, res.value.novaSubunidade, res.value.novasPermissoes, omeLogada, perfilLogado, u.email || '', u.cpf || '');
       }
     });
   }
@@ -30253,8 +30252,8 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
         return;
       }
 
-      // Trava para Logs (Exclusivo Administrador)
-      const podeLogs = ehAdmin;
+      // Trava para Logs (Administrador ou usuário com permissão explícita aba_logs)
+      const podeLogs = ehAdmin || (typeof temPermissao === 'function' && temPermissao('aba_logs'));
       if ((aba === 'logs' || aba === 'aba-logs') && !podeLogs) {
         Swal.fire('Acesso Restrito', 'Apenas Administradores possuem autorização para acessar os Logs de Auditoria do Sistema.', 'error');
         return;
@@ -30303,7 +30302,7 @@ window.carregarRemessasPendentesOme = function(exibirAlerta) {
 
       const ehComandante = typeof ehChefeGlobal === 'function' ? ehChefeGlobal() : false;
       const podeBase = ehAdmin || ehComandante || (typeof temPermissao === 'function' && temPermissao('base_dados'));
-      const podeLogs = ehAdmin;
+      const podeLogs = ehAdmin || (typeof temPermissao === 'function' && temPermissao('aba_logs'));
       const podeAberturaChamados = typeof temPermissao === 'function' ? temPermissao('abertura_chamados') : false;
     const podeVerDashboard = ehAdmin || (typeof ehChefeGlobal === 'function' && ehChefeGlobal()) || (typeof temPermissao === 'function' && temPermissao('visualizar_dashboard'));
 

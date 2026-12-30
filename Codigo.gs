@@ -278,7 +278,6 @@ var LISTA_PERMISSOES_COMANDANTE = [
   "acautelamento",
   "transferir_ome",
   "recebimento_cint",
-  "processos_compra_abertos",
   "movimentacao_estoque",
   "validar_checklist",
   "checklist_toda_ome",
@@ -288,6 +287,17 @@ var LISTA_PERMISSOES_COMANDANTE = [
   "base_dados"
 ];
 
+// Permissões que somente o Administrador pode atribuir/revogar na tela de Usuários
+var PERMISSOES_ATRIBUICAO_EXCLUSIVA_ADMIN = [
+  "aba_logs",
+  "base_dados",
+  "tickets_distribuicao",
+  "aprovar_doacoes",
+  "selecionar_todas_omes",
+  "materiais_provisorios",
+  "processos_compra_abertos"
+];
+
 function padronizarPermissoesUsuario_(permRaw, perfil) {
   var pPadrao = padronizarPerfilUsuario_(perfil);
   // Administrador possui todas as permissões do sistema
@@ -295,7 +305,7 @@ function padronizarPermissoesUsuario_(permRaw, perfil) {
     return LISTA_CHAVES_PERMISSOES.slice();
   }
 
-  // Extrai permissões personalizadas passadas em permRaw
+  // Extrai permissões personalizadas salvas na planilha
   var extras = [];
   if (permRaw) {
     if (Array.isArray(permRaw)) {
@@ -311,18 +321,27 @@ function padronizarPermissoesUsuario_(permRaw, perfil) {
     }
   }
 
-  // Comandante de Unidade mantém as suas permissões operacionais nativas (NUNCA incluindo permissões restritas da administração)
-  var bloqueadasAdmin = ["aba_logs", "materiais_provisorios", "tickets_distribuicao", "aprovar_doacoes", "selecionar_todas_omes"];
+  // Normaliza para minúsculas e mantém apenas chaves válidas do catálogo oficial (descarta lixo como "SIM"/"NAO")
+  var extrasValidos = [];
+  extras.forEach(function(p) {
+    var k = String(p || "").trim().toLowerCase();
+    if (k && LISTA_CHAVES_PERMISSOES.indexOf(k) !== -1 && extrasValidos.indexOf(k) === -1) {
+      extrasValidos.push(k);
+    }
+  });
+
+  // Comandante de Unidade mantém suas permissões operacionais nativas + extras eventualmente autorizados por Admin (ex: processos_compra_abertos)
+  var bloqueadasComandante = ["aba_logs", "materiais_provisorios", "tickets_distribuicao", "aprovar_doacoes", "selecionar_todas_omes"];
   if (pPadrao === "Comandante de Unidade") {
     var basePerms = LISTA_PERMISSOES_COMANDANTE.slice();
-    extras.forEach(function(p) {
-      if (bloqueadasAdmin.indexOf(p) === -1 && basePerms.indexOf(p) === -1) basePerms.push(p);
+    extrasValidos.forEach(function(p) {
+      if (bloqueadasComandante.indexOf(p) === -1 && basePerms.indexOf(p) === -1) basePerms.push(p);
     });
-    return basePerms.filter(function(p) { return bloqueadasAdmin.indexOf(p) === -1; });
+    return basePerms.filter(function(p) { return bloqueadasComandante.indexOf(p) === -1; });
   }
 
-  // Qualquer outro perfil não-administrador também nunca recebe permissões restritas
-  return extras.filter(function(p) { return bloqueadasAdmin.indexOf(p) === -1; });
+  // Para perfil Usuário, preserva TODAS as permissões válidas explicitamente atribuídas na planilha
+  return extrasValidos;
 }
 
 // Obtém dinamicamente os índices de todas as colunas da aba Logins
@@ -355,7 +374,7 @@ function obterIndicesLogins_(sheet) {
     else if (h === "subunidade") idx.subunidade = c;
     else if (h === "pin") idx.pin = c;
     else if (h === "status") idx.status = c;
-    else if (h === "permissoes" || h === "permissao") idx.permissoes = c;
+    else if (h === "permissoes" || h === "permissao" || h === "permissions" || h.indexOf("permiss") !== -1) idx.permissoes = c;
     else if (h.indexOf("primeiro") !== -1 || h.indexOf("acesso") !== -1 || h === "primeiroacesso") idx.primeiroAcesso = c;
   }
   
@@ -462,7 +481,7 @@ function obterIndicesLoginsArray_(cabecalho) {
     else if (h === "subunidade") idx.subunidade = c;
     else if (h === "pin") idx.pin = c;
     else if (h === "status") idx.status = c;
-    else if (h === "permissoes" || h === "permissao" || h === "permissions") idx.permissoes = c;
+    else if (h === "permissoes" || h === "permissao" || h === "permissions" || h.indexOf("permiss") !== -1) idx.permissoes = c;
     else if (h.includes("primeiro") || h.includes("primeiroacesso") || h.includes("firstaccess")) idx.primeiroAcesso = c;
   }
   return idx;
@@ -19060,40 +19079,42 @@ function avaliarCadastroPendentes(idSolicitacao, acao, perfilSolicitante, omeSol
           var pinTemporario = String(Math.floor(100000 + Math.random() * 900000));
           var pinAprovado = pinTemporario;
 
+          var idxLog = obterIndicesLogins_(sheetLogins);
           var loginsData = sheetLogins.getDataRange().getValues();
           var linhaExistente = -1;
 
           for (var lg = 1; lg < loginsData.length; lg++) {
-            var lgEmail = String(loginsData[lg][0] || "").trim().toLowerCase();
-            var lgCpf = String(loginsData[lg][1] || "").trim().replace(/\D/g, "");
+            var lgEmail = String(loginsData[lg][idxLog.email] || "").trim().toLowerCase();
+            var lgCpf = String(loginsData[lg][idxLog.cpf] || "").trim().replace(/\D/g, "");
             if ((emailAprovado && lgEmail === emailAprovado.toLowerCase()) || (cpfAprovadoLimpo && lgCpf === cpfAprovadoLimpo)) {
               linhaExistente = lg + 1;
-              // Atualiza linha existente para evitar criação de duplicatas inconsistentes
-              sheetLogins.getRange(linhaExistente, 1).setValue(emailAprovado);
-              sheetLogins.getRange(linhaExistente, 2).setValue(cpfAprovado);
-              sheetLogins.getRange(linhaExistente, 3).setValue(nomeAprovado);
-              sheetLogins.getRange(linhaExistente, 4).setValue(omeAprovado);
-              sheetLogins.getRange(linhaExistente, 5).setValue(perfilAprovado);
-              sheetLogins.getRange(linhaExistente, 6).setValue(subAprovada);
-              sheetLogins.getRange(linhaExistente, 7).setValue(pinAprovado);
-              sheetLogins.getRange(linhaExistente, 8).setValue("ATIVO");
-              sheetLogins.getRange(linhaExistente, 9).setValue("SIM"); // Exige redefinição no primeiro acesso
+              // Atualiza linha existente respeitando os índices reais das colunas (sem sobrescrever Permissoes)
+              sheetLogins.getRange(linhaExistente, idxLog.email + 1).setValue(emailAprovado);
+              sheetLogins.getRange(linhaExistente, idxLog.cpf + 1).setNumberFormat('@').setValue(cpfAprovado);
+              sheetLogins.getRange(linhaExistente, idxLog.nome + 1).setValue(nomeAprovado);
+              sheetLogins.getRange(linhaExistente, idxLog.ome + 1).setValue(omeAprovado);
+              sheetLogins.getRange(linhaExistente, idxLog.perfil + 1).setValue(perfilAprovado);
+              sheetLogins.getRange(linhaExistente, idxLog.subunidade + 1).setValue(subAprovada);
+              sheetLogins.getRange(linhaExistente, idxLog.pin + 1).setNumberFormat('@').setValue(pinAprovado);
+              sheetLogins.getRange(linhaExistente, idxLog.status + 1).setValue("ATIVO");
+              sheetLogins.getRange(linhaExistente, idxLog.primeiroAcesso + 1).setValue("SIM"); // Exige redefinição no primeiro acesso
               break;
             }
           }
 
           if (linhaExistente === -1) {
-            sheetLogins.appendRow([
-              emailAprovado,
-              cpfAprovado,
-              nomeAprovado,
-              omeAprovado,
-              perfilAprovado,
-              subAprovada,
-              pinAprovado,
-              "ATIVO",
-              "SIM" // Exige redefinição no primeiro acesso
-            ]);
+            var maxColsAprov = Math.max(sheetLogins.getLastColumn(), idxLog.primeiroAcesso + 1, (idxLog.permissoes !== -1 ? idxLog.permissoes + 1 : 0), 9);
+            var novaLinhaAprov = new Array(maxColsAprov).fill("");
+            novaLinhaAprov[idxLog.email] = emailAprovado;
+            novaLinhaAprov[idxLog.cpf] = cpfAprovado;
+            novaLinhaAprov[idxLog.nome] = nomeAprovado;
+            novaLinhaAprov[idxLog.ome] = omeAprovado;
+            novaLinhaAprov[idxLog.perfil] = perfilAprovado;
+            novaLinhaAprov[idxLog.subunidade] = subAprovada;
+            novaLinhaAprov[idxLog.pin] = pinAprovado;
+            novaLinhaAprov[idxLog.status] = "ATIVO";
+            novaLinhaAprov[idxLog.primeiroAcesso] = "SIM";
+            sheetLogins.appendRow(novaLinhaAprov);
           }
 
           // Dispara e-mail oficial com o PIN Temporário gerado para o militar
@@ -19215,7 +19236,7 @@ function validarPinTransacao(cpfOrEmail, pinInformado) {
 // Busca usuários da base para o painel de Gerenciamento de Usuários
 function getTodosUsuarios(filtroOmeSolicitante, perfilSolicitante) {
   try {
-    var dados = (typeof obterDadosTabelaLoginsSeguro_ === 'function') ? obterDadosTabelaLoginsSeguro_() : [];
+    var dados = (typeof obterDadosTabelaLoginsSeguro_ === 'function') ? obterDadosTabelaLoginsSeguro_(true) : [];
     if (!dados || dados.length <= 1) {
       var ss = abrirPlanilhaSegura_(ID_PLANILHA_USUARIOS);
       var sheet = ss.getSheetByName(ABA_USUARIOS); // Aba "Logins"
@@ -19224,27 +19245,19 @@ function getTodosUsuarios(filtroOmeSolicitante, perfilSolicitante) {
     }
     if (!dados || dados.length <= 1) return [];
 
-    var cabecalho = dados[0];
-    var idxEmail = -1, idxCpf = -1, idxNome = -1, idxOme = -1, idxPerfil = -1, idxSub = -1, idxStatus = -1, idxPermissoes = -1;
-    for (var c = 0; c < cabecalho.length; c++) {
-      var h = String(cabecalho[c] || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      if (h === "email") idxEmail = c;
-      else if (h === "cpf") idxCpf = c;
-      else if (h === "nome") idxNome = c;
-      else if (h === "ome" || h === "unidade") idxOme = c;
-      else if (h === "perfil") idxPerfil = c;
-      else if (h === "subunidade") idxSub = c;
-      else if (h === "status") idxStatus = c;
-      else if (h === "permissoes" || h === "permissao") idxPermissoes = c;
+    var cabecalho = dados[0] || [];
+    var idxObj = (typeof obterIndicesLoginsArray_ === 'function') ? obterIndicesLoginsArray_(cabecalho) : {};
+    var idxEmail = (idxObj.email !== undefined && idxObj.email !== -1) ? idxObj.email : 0;
+    var idxCpf = (idxObj.cpf !== undefined && idxObj.cpf !== -1) ? idxObj.cpf : 1;
+    var idxNome = (idxObj.nome !== undefined && idxObj.nome !== -1) ? idxObj.nome : 2;
+    var idxOme = (idxObj.ome !== undefined && idxObj.ome !== -1) ? idxObj.ome : 3;
+    var idxPerfil = (idxObj.perfil !== undefined && idxObj.perfil !== -1) ? idxObj.perfil : 4;
+    var idxSub = (idxObj.subunidade !== undefined && idxObj.subunidade !== -1) ? idxObj.subunidade : 5;
+    var idxStatus = (idxObj.status !== undefined && idxObj.status !== -1) ? idxObj.status : 7;
+    var idxPermissoes = (idxObj.permissoes !== undefined) ? idxObj.permissoes : -1;
+    if (idxPermissoes === -1 && cabecalho.length >= 9 && idxObj.primeiroAcesso !== 8) {
+      idxPermissoes = 8;
     }
-    if (idxEmail === -1) idxEmail = 0;
-    if (idxCpf === -1) idxCpf = 1;
-    if (idxNome === -1) idxNome = 2;
-    if (idxOme === -1) idxOme = 3;
-    if (idxPerfil === -1) idxPerfil = 4;
-    if (idxSub === -1) idxSub = 5;
-    if (idxStatus === -1) idxStatus = 7;
-    if (idxPermissoes === -1 && maxCols >= 9) idxPermissoes = 8;
     
     // Identifica o perfil do solicitante caso não tenha sido explicitado
     var emailSessao = "";
@@ -19317,7 +19330,7 @@ function getTodosUsuarios(filtroOmeSolicitante, perfilSolicitante) {
 }
 
 // Atualiza o OME, Perfil, Status, Subunidade e Permissões do usuário, sincronizando TODAS as linhas do militar
-function atualizarUsuario(linha, novaOme, novoPerfil, novoStatus, novaSubunidade, novasPermissoes, omeSolicitante, perfilSolicitante) {
+function atualizarUsuario(linha, novaOme, novoPerfil, novoStatus, novaSubunidade, novasPermissoes, omeSolicitante, perfilSolicitante, emailAlvoParam, cpfAlvoParam) {
   try {
     var ss = abrirPlanilhaSegura_(ID_PLANILHA_USUARIOS);
     var sheet = ss.getSheetByName(ABA_USUARIOS);
@@ -19344,28 +19357,37 @@ function atualizarUsuario(linha, novaOme, novoPerfil, novoStatus, novaSubunidade
     var subunidadePadronizada = String(novaSubunidade || "GERAL").toUpperCase().trim();
     var statusPadronizado = String(novoStatus || "ATIVO").trim().toUpperCase();
 
-    // Normaliza permissões para armazenamento em string unificada
+    // Normaliza permissões recebidas do modal
     var listaRecebidaPerms = [];
     if (Array.isArray(novasPermissoes)) {
       listaRecebidaPerms = novasPermissoes.map(function(p) { return String(p || "").trim().toLowerCase(); }).filter(Boolean);
     } else if (novasPermissoes) {
       listaRecebidaPerms = String(novasPermissoes).split(",").map(function(p) { return p.trim().toLowerCase(); }).filter(Boolean);
     }
+    // Filtra apenas chaves oficiais válidas (evita duplicatas ou valores inválidos)
+    var listaValidaPerms = [];
+    listaRecebidaPerms.forEach(function(p) {
+      if (LISTA_CHAVES_PERMISSOES.indexOf(p) !== -1 && listaValidaPerms.indexOf(p) === -1) {
+        listaValidaPerms.push(p);
+      }
+    });
 
     var permissoesStr = "";
     if (perfilPadronizado === "Administrador") {
       permissoesStr = LISTA_CHAVES_PERMISSOES.join(",");
     } else if (perfilPadronizado === "Comandante de Unidade") {
       var permsCmdSalvar = LISTA_PERMISSOES_COMANDANTE.slice();
-      if (ehAdmin && listaRecebidaPerms.indexOf("processos_compra_abertos") !== -1 && permsCmdSalvar.indexOf("processos_compra_abertos") === -1) {
+      if (ehAdmin && listaValidaPerms.indexOf("processos_compra_abertos") !== -1 && permsCmdSalvar.indexOf("processos_compra_abertos") === -1) {
         permsCmdSalvar.push("processos_compra_abertos");
       }
       permissoesStr = permsCmdSalvar.join(",");
     } else {
-      var permsUserSalvar = listaRecebidaPerms.slice();
+      var permsUserSalvar = listaValidaPerms.slice();
       if (!ehAdmin) {
-        // Comandante de Unidade não pode conceder permissões restritas ao Administrador (ex: processos_compra_abertos)
-        permsUserSalvar = permsUserSalvar.filter(function(p) { return p !== "processos_compra_abertos"; });
+        // Comandante de Unidade não pode conceder permissões exclusivas de atribuição do Administrador
+        permsUserSalvar = permsUserSalvar.filter(function(p) {
+          return PERMISSOES_ATRIBUICAO_EXCLUSIVA_ADMIN.indexOf(p) === -1;
+        });
       }
       permissoesStr = permsUserSalvar.join(",");
     }
@@ -19373,72 +19395,99 @@ function atualizarUsuario(linha, novaOme, novoPerfil, novoStatus, novaSubunidade
     var ultimaLinha = sheet.getLastRow();
     if (ultimaLinha <= 1) throw new Error("Planilha de usuários está vazia.");
 
-    var maxCols = Math.max(sheet.getLastColumn(), 9);
+    var maxCols = Math.max(sheet.getLastColumn(), 10);
     var todosDados = sheet.getRange(1, 1, ultimaLinha, maxCols).getValues();
-    var cabecalho = todosDados[0];
-    var idxEmail = -1, idxCpf = -1, idxOme = -1, idxPerfil = -1, idxSub = -1, idxStatus = -1, idxPermissoes = -1;
-    for (var c = 0; c < cabecalho.length; c++) {
-      var h = String(cabecalho[c] || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      if (h === "email") idxEmail = c;
-      else if (h === "cpf") idxCpf = c;
-      else if (h === "ome" || h === "unidade") idxOme = c;
-      else if (h === "perfil") idxPerfil = c;
-      else if (h === "subunidade") idxSub = c;
-      else if (h === "status") idxStatus = c;
-      else if (h === "permissoes" || h === "permissao") idxPermissoes = c;
-    }
-    if (idxEmail === -1) idxEmail = 0;
-    if (idxCpf === -1) idxCpf = 1;
-    if (idxOme === -1) idxOme = 3;
-    if (idxPerfil === -1) idxPerfil = 4;
-    if (idxSub === -1) idxSub = 5;
-    if (idxStatus === -1) idxStatus = 7;
-    
-    // Se o cabeçalho Permissoes não existir, cria na Coluna 9 imediatamente
+    var cabecalho = todosDados[0] || [];
+    var idxObj = (typeof obterIndicesLoginsArray_ === 'function') ? obterIndicesLoginsArray_(cabecalho) : {};
+    var idxEmail = (idxObj.email !== undefined && idxObj.email !== -1) ? idxObj.email : 0;
+    var idxCpf = (idxObj.cpf !== undefined && idxObj.cpf !== -1) ? idxObj.cpf : 1;
+    var idxNome = (idxObj.nome !== undefined && idxObj.nome !== -1) ? idxObj.nome : 2;
+    var idxOme = (idxObj.ome !== undefined && idxObj.ome !== -1) ? idxObj.ome : 3;
+    var idxPerfil = (idxObj.perfil !== undefined && idxObj.perfil !== -1) ? idxObj.perfil : 4;
+    var idxSub = (idxObj.subunidade !== undefined && idxObj.subunidade !== -1) ? idxObj.subunidade : 5;
+    var idxStatus = (idxObj.status !== undefined && idxObj.status !== -1) ? idxObj.status : 7;
+    var idxPermissoes = (idxObj.permissoes !== undefined) ? idxObj.permissoes : -1;
+
+    // Se o cabeçalho Permissoes não existir, cria na primeira coluna livre a partir da coluna 9 (sem sobrescrever PRIMEIRO_ACESSO!)
     if (idxPermissoes === -1) {
-      sheet.getRange(1, 9).setValue("Permissoes");
-      idxPermissoes = 8;
-    }
-
-    // Obtém dados da linha alvo fornecida
-    var userEmail = "";
-    var userCpf = "";
-    var userCpfLimpo = "";
-
-    if (linha >= 2 && linha <= ultimaLinha) {
-      userEmail = String(todosDados[linha - 1][idxEmail] || "").trim().toLowerCase();
-      userCpf = String(todosDados[linha - 1][idxCpf] || "").trim();
-      userCpfLimpo = userCpf.replace(/\D/g, "");
-
-      var omeLinhaAtual = String(todosDados[linha - 1][idxOme] || "").trim().toUpperCase();
-      var omeLinhaPadrao = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(omeLinhaAtual) : omeLinhaAtual;
-      var omeSolPadrao = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(omeSol) : omeSol;
-
-      if (!ehAdmin && omeLinhaPadrao && omeSolPadrao && omeLinhaPadrao !== omeSolPadrao) {
-        throw new Error("Você só pode gerenciar e atualizar usuários pertencentes à sua própria OME (" + omeSolPadrao + ").");
-      }
-
-      // Se for Comandante, garante que a OME do militar continue na OME do Comandante
-      if (!ehAdmin) {
-        omePadronizada = omeLinhaAtual || omeSol;
-        // Preserva permissão processos_compra_abertos caso já tenha sido concedida anteriormente por um Administrador
-        var permsAnterioresLinha = String(todosDados[linha - 1][idxPermissoes] || "").toLowerCase().split(",").map(function(s) { return s.trim(); }).filter(Boolean);
-        if (permsAnterioresLinha.indexOf("processos_compra_abertos") !== -1) {
-          var permsAtualArr = permissoesStr ? permissoesStr.split(",").map(function(s) { return s.trim(); }).filter(Boolean) : [];
-          if (permsAtualArr.indexOf("processos_compra_abertos") === -1) {
-            permsAtualArr.push("processos_compra_abertos");
-            permissoesStr = permsAtualArr.join(",");
-          }
+      var colDestinoPerm = -1;
+      for (var cLivre = 8; cLivre < cabecalho.length; cLivre++) {
+        if (!String(cabecalho[cLivre] || "").trim()) {
+          colDestinoPerm = cLivre;
+          break;
         }
       }
-
-      // Atualiza imediatamente a linha principal
-      sheet.getRange(linha, idxOme + 1).setValue(omePadronizada);
-      sheet.getRange(linha, idxPerfil + 1).setValue(perfilPadronizado);
-      sheet.getRange(linha, idxSub + 1).setValue(subunidadePadronizada);
-      sheet.getRange(linha, idxStatus + 1).setValue(statusPadronizado);
-      sheet.getRange(linha, idxPermissoes + 1).setValue(permissoesStr);
+      if (colDestinoPerm === -1) {
+        colDestinoPerm = Math.max(sheet.getLastColumn(), 8);
+      }
+      sheet.getRange(1, colDestinoPerm + 1).setValue("Permissoes");
+      idxPermissoes = colDestinoPerm;
     }
+
+    // Resolve a linha alvo com segurança (valida se a linha corresponde ao email/CPF e busca fallback caso a linha tenha se deslocado)
+    var emailAlvoNorm = String(emailAlvoParam || "").trim().toLowerCase();
+    var cpfAlvoLimpo = String(cpfAlvoParam || "").replace(/\D/g, "");
+    if (cpfAlvoLimpo.length === 10) cpfAlvoLimpo = "0" + cpfAlvoLimpo;
+
+    var linhaAlvo = parseInt(linha, 10) || -1;
+    function linhaCorrespondeAoAlvo_(rowArr) {
+      if (!emailAlvoNorm && !cpfAlvoLimpo) return true;
+      var em = String(rowArr[idxEmail] || "").trim().toLowerCase();
+      var cp = String(rowArr[idxCpf] || "").replace(/\D/g, "");
+      if (cp.length === 10) cp = "0" + cp;
+      return (emailAlvoNorm && em === emailAlvoNorm) || (cpfAlvoLimpo && cp === cpfAlvoLimpo);
+    }
+
+    if (linhaAlvo < 2 || linhaAlvo > ultimaLinha || !linhaCorrespondeAoAlvo_(todosDados[linhaAlvo - 1])) {
+      linhaAlvo = -1;
+      for (var b = 1; b < todosDados.length; b++) {
+        if (linhaCorrespondeAoAlvo_(todosDados[b])) {
+          linhaAlvo = b + 1;
+          break;
+        }
+      }
+    }
+
+    if (linhaAlvo < 2 || linhaAlvo > ultimaLinha) {
+      throw new Error("Usuário não localizado na planilha de Logins para atualização.");
+    }
+
+    // Obtém dados da linha alvo confirmada
+    var userEmail = String(todosDados[linhaAlvo - 1][idxEmail] || "").trim().toLowerCase();
+    var userCpf = String(todosDados[linhaAlvo - 1][idxCpf] || "").trim();
+    var userNome = String(todosDados[linhaAlvo - 1][idxNome] || "").trim();
+    var userCpfLimpo = userCpf.replace(/\D/g, "");
+    if (userCpfLimpo.length === 10) userCpfLimpo = "0" + userCpfLimpo;
+
+    var omeLinhaAtual = String(todosDados[linhaAlvo - 1][idxOme] || "").trim().toUpperCase();
+    var omeLinhaPadrao = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(omeLinhaAtual) : omeLinhaAtual;
+    var omeSolPadrao = (typeof obterOmePadronizada === 'function') ? obterOmePadronizada(omeSol) : omeSol;
+
+    if (!ehAdmin && omeLinhaPadrao && omeSolPadrao && omeLinhaPadrao !== omeSolPadrao) {
+      throw new Error("Você só pode gerenciar e atualizar usuários pertencentes à sua própria OME (" + omeSolPadrao + ").");
+    }
+
+    // Se for Comandante, mantém a OME e preserva eventuais permissões adminOnly já concedidas anteriormente por um Administrador
+    if (!ehAdmin) {
+      omePadronizada = omeLinhaAtual || omeSol;
+      var permsAnterioresLinha = (idxPermissoes < todosDados[linhaAlvo - 1].length)
+        ? String(todosDados[linhaAlvo - 1][idxPermissoes] || "").toLowerCase().split(",").map(function(s) { return s.trim(); }).filter(Boolean)
+        : [];
+      var permsAtualArr = permissoesStr ? permissoesStr.split(",").map(function(s) { return s.trim(); }).filter(Boolean) : [];
+      PERMISSOES_ATRIBUICAO_EXCLUSIVA_ADMIN.forEach(function(pAdmin) {
+        if (permsAnterioresLinha.indexOf(pAdmin) !== -1 && permsAtualArr.indexOf(pAdmin) === -1) {
+          permsAtualArr.push(pAdmin);
+        }
+      });
+      permissoesStr = permsAtualArr.join(",");
+    }
+
+    // Atualiza imediatamente a linha principal
+    sheet.getRange(linhaAlvo, idxOme + 1).setValue(omePadronizada);
+    sheet.getRange(linhaAlvo, idxPerfil + 1).setValue(perfilPadronizado);
+    sheet.getRange(linhaAlvo, idxSub + 1).setValue(subunidadePadronizada);
+    sheet.getRange(linhaAlvo, idxStatus + 1).setValue(statusPadronizado);
+    sheet.getRange(linhaAlvo, idxPermissoes + 1).setNumberFormat('@').setValue(permissoesStr);
 
     var emailsParaLimparCache = [];
     var cpfsParaLimparCache = [];
@@ -19449,11 +19498,12 @@ function atualizarUsuario(linha, novaOme, novoPerfil, novoStatus, novaSubunidade
     // Varre toda a base para sincronizar quaisquer outras linhas duplicadas do mesmo militar
     for (var r = 1; r < todosDados.length; r++) {
       var rNum = r + 1;
-      if (rNum === linha) continue;
+      if (rNum === linhaAlvo) continue;
 
       var rEmail = String(todosDados[r][idxEmail] || "").trim().toLowerCase();
       var rCpf = String(todosDados[r][idxCpf] || "").trim();
       var rCpfLimpo = rCpf.replace(/\D/g, "");
+      if (rCpfLimpo.length === 10) rCpfLimpo = "0" + rCpfLimpo;
 
       var ehMesmoUsuario = (userEmail && rEmail && rEmail === userEmail) ||
                            (userCpfLimpo && rCpfLimpo && rCpfLimpo === userCpfLimpo);
@@ -19463,7 +19513,7 @@ function atualizarUsuario(linha, novaOme, novoPerfil, novoStatus, novaSubunidade
         sheet.getRange(rNum, idxPerfil + 1).setValue(perfilPadronizado);
         sheet.getRange(rNum, idxSub + 1).setValue(subunidadePadronizada);
         sheet.getRange(rNum, idxStatus + 1).setValue(statusPadronizado);
-        sheet.getRange(rNum, idxPermissoes + 1).setValue(permissoesStr);
+        sheet.getRange(rNum, idxPermissoes + 1).setNumberFormat('@').setValue(permissoesStr);
 
         if (rEmail && emailsParaLimparCache.indexOf(rEmail) === -1) emailsParaLimparCache.push(rEmail);
         if (rCpf && cpfsParaLimparCache.indexOf(rCpf) === -1) cpfsParaLimparCache.push(rCpf);
