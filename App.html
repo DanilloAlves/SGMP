@@ -3881,6 +3881,7 @@
               <label class="form-label fw-bold">Und. Medida:</label>
               <select class="form-select fw-bold" id="cint_unidadeMedida" required>
                 <option value="UND" selected>UND</option>
+                <option value="CX">CX (Caixa)</option>
                 <option value="KIT">KIT</option>
                 <option value="SVC">SVC</option>
                 <option value="PAR">PAR</option>
@@ -16929,6 +16930,9 @@ function renderizarTimelineEmElemento(dados, ids) {
         }
         if (typeof atualizarContadorEstoqueChefe === 'function') {
           atualizarContadorEstoqueChefe();
+        }
+        if (typeof atualizarIndicadorDescartavelCint === 'function') {
+          atualizarIndicadorDescartavelCint();
         }
       }
 
