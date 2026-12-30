@@ -4903,6 +4903,10 @@
               <label class="form-label small fw-bold">Contato Fornecedor</label>
               <input type="text" class="form-control form-control-sm" id="lote_contatoFornecedor" placeholder="(Deixe em branco para não alterar — Telefone, e-mail ou responsável)">
             </div>
+            <div class="col-md-12">
+              <label class="form-label small fw-bold">Observações</label>
+              <textarea class="form-control form-control-sm" id="lote_observacao" rows="2" placeholder="(Deixe em branco para não alterar, ou digite __LIMPAR__ para apagar)"></textarea>
+            </div>
           </div>
           <div class="modal-footer px-0 pb-0 mt-4 border-0">
             <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
@@ -15530,7 +15534,7 @@ function renderizarTimelineEmElemento(dados, ids) {
 
     document.getElementById('qtdLoteBaseBadge').innerText = marcados.length;
     document.getElementById('formEdicaoLoteBase').reset();
-    ['lote_sei', 'lote_serie', 'lote_tipo', 'lote_cor', 'lote_marca', 'lote_modelo', 'lote_fornecedor', 'lote_contatoFornecedor'].forEach(idEl => {
+    ['lote_sei', 'lote_serie', 'lote_tipo', 'lote_cor', 'lote_marca', 'lote_modelo', 'lote_fornecedor', 'lote_contatoFornecedor', 'lote_observacao'].forEach(idEl => {
       const el = document.getElementById(idEl);
       if (el) el.value = '';
     });
@@ -15641,6 +15645,7 @@ function renderizarTimelineEmElemento(dados, ids) {
       modelo: lerLoteTxt('lote_modelo', true),
       fornecedor: lerLoteTxt('lote_fornecedor', true),
       contatoFornecedor: lerLoteTxt('lote_contatoFornecedor', false),
+      observacao: lerLoteTxt('lote_observacao', false),
       usuario: (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual) ? usuarioSessaoAtual : null
     };
 

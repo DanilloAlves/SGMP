@@ -1701,7 +1701,7 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
 
   
 
-  function limpar(texto) { return String(texto || '').replace(/\\/g, "\\\\").replace(/'/g, "\\'").trim(); }
+  function limpar(texto) { return String(texto || '').replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\r?\n/g, "\\n").trim(); }
 
   var sets = [];
 
@@ -1808,8 +1808,6 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
 
   if (novosDados.linkFoto) sets.push("LINK_DE_FOTO_GOOGLE_DRIVE_Somente_Leitura = '" + limpar(novosDados.linkFoto) + "'");
 
-  if (novosDados.observacao) sets.push("OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material = '" + limpar(novosDados.observacao) + "'");
-
   function aplicarCampoTextoLote_(valor, colunaSql) {
     if (valor !== undefined && valor !== "") {
       if (valor === "__LIMPAR__" || valor === "LIMPAR") {
@@ -1819,6 +1817,8 @@ function atualizarLotePorIds(itensIds, novosDados, usuarioCliente) {
       }
     }
   }
+
+  aplicarCampoTextoLote_(novosDados.observacao, "OBSERVACAO_Mais_detalhes_sobre_a_situacao_do_material");
 
   if (novosDados.nSerie !== undefined && novosDados.nSerie !== "") {
     var colSerie = obterColunaSerieInventario_();
