@@ -258,9 +258,12 @@
             </div>
           </div>
         </div>
-        <div class="text-end d-flex align-items-center gap-2">
-          <button type="button" class="btn btn-sm btn-outline-danger fw-bold shadow-sm d-none d-sm-inline-flex align-items-center" onclick="imprimirChecklistPublicoPdf()">
+        <div class="text-end d-flex align-items-center gap-2 flex-wrap justify-content-end">
+          <button type="button" class="btn btn-sm btn-outline-danger fw-bold shadow-sm d-none d-sm-inline-flex align-items-center" onclick="imprimirChecklistPublicoPdf()" title="Imprimir Checklist Padrão (somente ECD)">
             <i class="fa-solid fa-file-pdf me-1"></i> Imprimir (PDF)
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-primary fw-bold shadow-sm d-none d-sm-inline-flex align-items-center" onclick="imprimirChecklistMensalPdf()" title="Imprimir Planilha Mensal com dias do mês para rubrica">
+            <i class="fa-solid fa-calendar-days me-1"></i> Mensal (Rubrica)
           </button>
           <span class="badge bg-secondary px-2.5 py-1.5 fw-bold" style="font-size: 0.85rem;" id="badgeTotalGeralTopo">
             <?= (dados && dados.totalItens) ? dados.totalItens : 0 ?> ite(ns)
@@ -323,9 +326,12 @@
       <div class="small text-muted">
         <i class="fa-solid fa-layer-group me-1 text-primary"></i>Materiais agrupados por nome
       </div>
-      <div class="d-flex align-items-center gap-1">
-        <button type="button" class="btn btn-sm btn-outline-danger fw-bold py-1 px-2.5 shadow-sm" onclick="imprimirChecklistPublicoPdf()">
+      <div class="d-flex align-items-center gap-1 flex-wrap">
+        <button type="button" class="btn btn-sm btn-outline-danger fw-bold py-1 px-2.5 shadow-sm" onclick="imprimirChecklistPublicoPdf()" title="Imprimir Checklist Padrão (somente ECD)">
           <i class="fa-solid fa-file-pdf me-1"></i> Imprimir (PDF)
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary fw-bold py-1 px-2.5 shadow-sm" onclick="imprimirChecklistMensalPdf()" title="Imprimir Planilha Mensal com dias do mês para rubrica">
+          <i class="fa-solid fa-calendar-days me-1"></i> Mensal (Rubrica)
         </button>
         <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2" style="font-size: 0.72rem;" onclick="toggleTodosPublico(true)">
           <i class="fa-solid fa-expand me-1"></i>Expandir Todos
@@ -627,8 +633,11 @@
   <!-- BARRA FIXA INFERIOR COM AÇÕES RÁPIDAS -->
   <footer class="barra-fixa-rodape">
     <div class="d-flex align-items-center gap-2 flex-wrap">
-      <button class="btn btn-sm btn-outline-danger fw-bold shadow-sm" onclick="imprimirChecklistPublicoPdf()">
+      <button class="btn btn-sm btn-outline-danger fw-bold shadow-sm" onclick="imprimirChecklistPublicoPdf()" title="Imprimir Checklist Padrão (somente ECD)">
         <i class="fa-solid fa-file-pdf me-1"></i> Imprimir (PDF)
+      </button>
+      <button class="btn btn-sm btn-outline-primary fw-bold shadow-sm" onclick="imprimirChecklistMensalPdf()" title="Imprimir Planilha Mensal com dias do mês para rubrica">
+        <i class="fa-solid fa-calendar-days me-1"></i> Mensal
       </button>
       <button class="btn btn-sm btn-outline-secondary fw-semibold" onclick="window.print()">
         <i class="fa-solid fa-print me-1"></i> Completo
@@ -665,6 +674,9 @@
             </button>
             <button class="btn btn-sm btn-outline-danger fw-bold shadow-sm" onclick="imprimirChecklistPublicoPdf()">
               <i class="fa-solid fa-file-pdf me-1"></i> Imprimir (PDF)
+            </button>
+            <button class="btn btn-sm btn-outline-primary fw-bold shadow-sm" onclick="imprimirChecklistMensalPdf()">
+              <i class="fa-solid fa-calendar-days me-1"></i> Mensal (Rubrica)
             </button>
             <button class="btn btn-sm btn-primary fw-bold" onclick="imprimirPlaquetaQrCodePublica()">
               <i class="fa-solid fa-print me-1"></i> Plaqueta
@@ -1044,10 +1056,7 @@
                 <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px;">${contadorLocal++}</td>
                 <td style="border: 1px solid #cbd5e1; padding: 4px; font-weight: bold;">${escapeHtmlPrint(m.material)}</td>
                 <td style="border: 1px solid #cbd5e1; padding: 4px; font-size: 8.5px; color: #334155;">${escapeHtmlPrint(patrTexto)}</td>
-                <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; background: #e8f5e9; font-weight: bold;">${m.ecd > 0 ? m.ecd : '-'}</td>
-                <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; background: #ffebee; font-weight: bold; color: ${m.scd > 0 ? '#b91c1c' : '#888'};">${m.scd > 0 ? m.scd : '-'}</td>
-                <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; background: #fff8e1; font-weight: bold; color: ${m.acautelado > 0 ? '#b45309' : '#888'};">${m.acautelado > 0 ? m.acautelado : '-'}</td>
-                <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; font-weight: bold; background: #f5f5f5;">${m.total}</td>
+                <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; background: #e8f5e9; font-weight: bold;">${m.ecd > 0 ? m.ecd : '0'}</td>
               </tr>
             `;
           });
@@ -1060,13 +1069,10 @@
               <table style="width: 100%; border-collapse: collapse; font-size: 9.5px;">
                 <thead>
                   <tr style="background-color: #e2e8f0; color: #334155;">
-                    <th style="width: 28px; border: 1px solid #cbd5e1; padding: 4px; text-align: center;">#</th>
+                    <th style="width: 30px; border: 1px solid #cbd5e1; padding: 4px; text-align: center;">#</th>
                     <th style="border: 1px solid #cbd5e1; padding: 4px; text-align: left;">Material (Descrição Agrupada)</th>
-                    <th style="width: 170px; border: 1px solid #cbd5e1; padding: 4px; text-align: left;">Patrimônio(s)</th>
-                    <th style="width: 55px; border: 1px solid #cbd5e1; padding: 4px; text-align: center;" title="Disponível / Em Condições de Uso">ECD</th>
-                    <th style="width: 55px; border: 1px solid #cbd5e1; padding: 4px; text-align: center;" title="Inservível / Sem Condições">SCD</th>
-                    <th style="width: 55px; border: 1px solid #cbd5e1; padding: 4px; text-align: center;" title="Acautelado">Acaut.</th>
-                    <th style="width: 60px; border: 1px solid #cbd5e1; padding: 4px; text-align: center;">Total</th>
+                    <th style="width: 190px; border: 1px solid #cbd5e1; padding: 4px; text-align: left;">Patrimônio(s)</th>
+                    <th style="width: 65px; border: 1px solid #cbd5e1; padding: 4px; text-align: center;" title="Disponível / Em Condições de Uso">ECD</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1074,11 +1080,8 @@
                 </tbody>
                 <tfoot>
                   <tr style="background-color: #f8fafc; font-weight: bold;">
-                    <td colspan="3" style="text-align: right; border: 1px solid #cbd5e1; padding: 4px; text-transform: uppercase; font-size: 9px; color: #475569;">Subtotal do Compartimento:</td>
+                    <td colspan="3" style="text-align: right; border: 1px solid #cbd5e1; padding: 4px; text-transform: uppercase; font-size: 9px; color: #475569;">Subtotal do Compartimento (ECD):</td>
                     <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; background: #e8f5e9;">${subTotEcd}</td>
-                    <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; background: #ffebee;">${subTotScd}</td>
-                    <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; background: #fff8e1;">${subTotAcaut}</td>
-                    <td style="text-align: center; border: 1px solid #cbd5e1; padding: 4px; background: #e2e8f0;">${subTotItens}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -1095,14 +1098,19 @@
         : 'Todos os materiais';
 
       const janelaPrint = window.open('', '_blank');
+      if (!janelaPrint) {
+        alert('Por favor, permita pop-ups para imprimir o checklist.');
+        return;
+      }
       janelaPrint.document.write(`
         <!DOCTYPE html>
         <html lang="pt-BR">
         <head>
           <meta charset="utf-8">
-          <title>Checklist Resumido - ${escapeHtmlPrint(setor)} - ${escapeHtmlPrint(ome)}</title>
+          <title>Checklist Resumido (ECD) - ${escapeHtmlPrint(setor)} - ${escapeHtmlPrint(ome)}</title>
           <style>
             @page { size: portrait; margin: 10mm; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
             body { font-family: Arial, Helvetica, sans-serif; margin: 10px; font-size: 10px; color: #1e293b; }
             .header { text-align: center; margin-bottom: 15px; border-bottom: 2px solid #991b1b; padding-bottom: 8px; }
             .header h2 { margin: 0 0 4px 0; font-size: 13.5px; color: #991b1b; }
@@ -1110,9 +1118,9 @@
             .header h4 { margin: 0 0 4px 0; font-size: 10.5px; color: #555; text-transform: uppercase; }
             .info-box { display: flex; justify-content: space-between; flex-wrap: wrap; background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 4px; margin-bottom: 12px; font-size: 10px; }
             .kpi-resumo { display: flex; gap: 8px; margin-top: 8px; margin-bottom: 12px; }
-            .kpi-card { flex: 1; border: 1px solid #cbd5e1; border-radius: 4px; padding: 5px; text-align: center; background: #fff; }
-            .kpi-card .val { font-size: 13px; font-weight: bold; }
-            .kpi-card .lbl { font-size: 8px; text-transform: uppercase; color: #64748b; font-weight: bold; }
+            .kpi-card { flex: 1; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px; text-align: center; background: #fff; }
+            .kpi-card .val { font-size: 14px; font-weight: bold; }
+            .kpi-card .lbl { font-size: 8.5px; text-transform: uppercase; color: #64748b; font-weight: bold; }
             @media print {
               body { margin: 5mm; }
               .no-print-btn { display: none !important; }
@@ -1123,7 +1131,7 @@
           <div class="header">
             <h2>ESTADO DE PERNAMBUCO &bull; CORPO DE BOMBEIROS MILITAR DE PERNAMBUCO</h2>
             <h3>DIRETORIA DE LOGÍSTICA &bull; SISTEMA DE GESTÃO DE MATERIAIS E PATRIMÔNIO (SGMP)</h3>
-            <h4>RELATÓRIO RESUMIDO DE CHECKLIST DE MATERIAIS POR SETOR E COMPARTIMENTO</h4>
+            <h4>RELATÓRIO RESUMIDO DE CHECKLIST DE MATERIAIS POR SETOR E COMPARTIMENTO (ECD)</h4>
           </div>
 
           <div class="info-box">
@@ -1142,21 +1150,9 @@
               <div class="val" style="color: #0f172a;">${totTiposDistintos}</div>
               <div class="lbl">Tipos de Material</div>
             </div>
-            <div class="kpi-card">
+            <div class="kpi-card" style="background: #f0fdf4; border-color: #86efac;">
               <div class="val" style="color: #15803d;">${totGeralEcd}</div>
               <div class="lbl">Disponíveis (ECD)</div>
-            </div>
-            <div class="kpi-card">
-              <div class="val" style="color: #b91c1c;">${totGeralScd}</div>
-              <div class="lbl">Avariados (SCD)</div>
-            </div>
-            <div class="kpi-card">
-              <div class="val" style="color: #b45309;">${totGeralAcaut}</div>
-              <div class="lbl">Acautelados</div>
-            </div>
-            <div class="kpi-card" style="background: #f1f5f9;">
-              <div class="val" style="color: #0f172a;">${totGeralItens}</div>
-              <div class="lbl">Total Geral Carga</div>
             </div>
           </div>
 
@@ -1191,6 +1187,270 @@
         </html>
       `);
       janelaPrint.document.close();
+    }
+
+    function imprimirChecklistMensalPdf(mesParam, anoParam) {
+      const dados = (typeof DADOS_PUBLICOS !== 'undefined' && DADOS_PUBLICOS) ? DADOS_PUBLICOS : {};
+      const itensOriginais = dados.itens || [];
+
+      if (itensOriginais.length === 0) {
+        alert('Não há materiais cadastrados para impressão neste checklist.');
+        return;
+      }
+
+      const ome = dados.ome || 'CBMPE';
+      const subunidade = dados.subunidade || 'SEDE';
+      const setor = dados.setor || 'Geral';
+      const dataHora = new Date().toLocaleString('pt-BR');
+
+      const hoje = new Date();
+      const mesRef = (typeof mesParam === 'number' && mesParam >= 0 && mesParam <= 11) ? mesParam : hoje.getMonth();
+      const anoRef = (typeof anoParam === 'number' && anoParam >= 2000) ? anoParam : hoje.getFullYear();
+
+      const termoBusca = (document.getElementById('inputBuscaPublica') ? document.getElementById('inputBuscaPublica').value : '').toLowerCase().trim();
+      const stFiltro = statusFiltroAtual || 'TODOS';
+
+      const itens = itensOriginais.filter(it => {
+        if (stFiltro !== 'TODOS') {
+          const stItem = String(it.status || 'ECD').trim().toUpperCase();
+          if (stFiltro === 'ECD' && stItem !== 'ECD') return false;
+          if (stFiltro === 'SCD' && stItem !== 'SCD' && stItem !== 'INSERVÍVEL') return false;
+          if (stFiltro === 'ACAUTELADO' && stItem !== 'ACAUTELADO') return false;
+        }
+        if (termoBusca) {
+          const strBusca = (it.objeto + ' ' + it.item + ' ' + (it.patrimonio || '') + ' ' + (it.localizacao || '') + ' ' + (it.localEspecifico || '') + ' ' + it.setor).toLowerCase();
+          if (!strBusca.includes(termoBusca)) return false;
+        }
+        return true;
+      });
+
+      if (itens.length === 0) {
+        alert('Nenhum material encontrado com os filtros atuais para impressão.');
+        return;
+      }
+
+      // Agrupamento por Setor -> Local -> Objeto (somente contagem ECD)
+      const setoresMap = {};
+      const setoresOrdenados = [];
+      itens.forEach(it => {
+        let sNome = (it.setor && String(it.setor).trim()) ? String(it.setor).trim() : (setor || "Geral");
+        let lBruto = String(it.localEspecifico || "").trim();
+        if (!lBruto && it.localizacao && String(it.localizacao).trim()) {
+          let locTest = String(it.localizacao).trim();
+          if (locTest.toUpperCase() !== sNome.toUpperCase() && locTest.toUpperCase() !== "SEDE" && locTest.toUpperCase() !== "GERAL") {
+            lBruto = locTest;
+          }
+        }
+        let lNome = (!lBruto || lBruto.toUpperCase() === "PRINCIPAL" || lBruto.toUpperCase() === "SEDE" || lBruto.toUpperCase() === "GERAL") ? "Geral do Setor" : lBruto;
+
+        if (!setoresMap[sNome]) {
+          setoresMap[sNome] = { nome: sNome, locaisMap: {}, locaisOrdenados: [] };
+          setoresOrdenados.push(sNome);
+        }
+        if (!setoresMap[sNome].locaisMap[lNome]) {
+          setoresMap[sNome].locaisMap[lNome] = { nome: lNome, materiaisMap: {}, materiaisOrdenados: [] };
+          setoresMap[sNome].locaisOrdenados.push(lNome);
+        }
+
+        const matNome = String(it.objeto || "Sem Descrição").trim();
+        if (!setoresMap[sNome].locaisMap[lNome].materiaisMap[matNome]) {
+          setoresMap[sNome].locaisMap[lNome].materiaisMap[matNome] = { material: matNome, ecd: 0 };
+          setoresMap[sNome].locaisMap[lNome].materiaisOrdenados.push(matNome);
+        }
+
+        const st = String(it.status || "ECD").trim().toUpperCase();
+        if (st !== "SCD" && st !== "INSERVIVEL" && st !== "INSERVÍVEL" && st !== "ACAUTELADO" && st !== "EXTRAVIADO") {
+          setoresMap[sNome].locaisMap[lNome].materiaisMap[matNome].ecd++;
+        }
+      });
+
+      setoresOrdenados.sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+      const gruposSerializados = setoresOrdenados.map(sNom => {
+        const sObj = setoresMap[sNom];
+        sObj.locaisOrdenados.sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+        return {
+          setor: sNom,
+          locais: sObj.locaisOrdenados.map(lNom => {
+            const lObj = sObj.locaisMap[lNom];
+            lObj.materiaisOrdenados.sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' }));
+            return {
+              local: lNom,
+              materiais: lObj.materiaisOrdenados.map(mNom => lObj.materiaisMap[mNom])
+            };
+          })
+        };
+      });
+
+      const janelaMensal = window.open('', '_blank');
+      if (!janelaMensal) {
+        alert('Por favor, permita pop-ups para imprimir o checklist mensal.');
+        return;
+      }
+
+      const payloadMensalJson = JSON.stringify({
+        ome: ome,
+        subunidade: subunidade,
+        setor: setor,
+        dataHora: dataHora,
+        mesInicial: mesRef,
+        anoInicial: anoRef,
+        grupos: gruposSerializados
+      }).replace(/<\//g, '<\\/');
+
+      janelaMensal.document.write(`<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Checklist Mensal (Rubrica) - ${escapeHtmlPrint(setor)} - ${escapeHtmlPrint(ome)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 7mm; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 8px; font-size: 9px; color: #1e293b; background: #fff; }
+    .no-print-bar { position: sticky; top: 0; z-index: 999; background: #f8fafc; border: 1px solid #cbd5e1; border-bottom: 2px solid #991b1b; padding: 8px 12px; margin: -8px -8px 10px -8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .no-print-bar select, .no-print-bar input { padding: 4px 8px; border: 1px solid #94a3b8; border-radius: 4px; font-size: 12px; font-weight: bold; }
+    .btn-acao-print { background: #991b1b; color: #fff; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 12px; }
+    .btn-acao-fechar { background: #64748b; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+    .header { text-align: center; margin-bottom: 8px; border-bottom: 2px solid #991b1b; padding-bottom: 5px; }
+    .header h2 { margin: 0 0 2px 0; font-size: 12.5px; color: #991b1b; }
+    .header h3 { margin: 0 0 2px 0; font-size: 10px; color: #334155; }
+    .header h4 { margin: 0; font-size: 9.5px; color: #0f172a; text-transform: uppercase; }
+    .info-box { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; background: #f8fafc; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 4px; margin-bottom: 8px; font-size: 9px; gap: 8px; }
+    .mes-badge { background: #991b1b; color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 10px; text-transform: uppercase; }
+    .setor-titulo { background: #7f1d1d; color: #fff; padding: 4px 8px; font-weight: bold; font-size: 10px; border-radius: 3px 3px 0 0; margin-top: 8px; }
+    .local-titulo { background: #f1f5f9; border: 1px solid #94a3b8; border-bottom: none; padding: 3px 8px; font-weight: bold; font-size: 9px; color: #0f172a; }
+    table.mensal-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 10px; }
+    table.mensal-tbl thead { display: table-header-group; }
+    table.mensal-tbl tr { page-break-inside: avoid; break-inside: avoid; }
+    table.mensal-tbl th, table.mensal-tbl td { border: 1px solid #94a3b8; padding: 2px; text-align: center; vertical-align: middle; overflow: hidden; }
+    table.mensal-tbl th { background: #e2e8f0; color: #1e293b; font-size: 8px; font-weight: bold; line-height: 1.1; }
+    table.mensal-tbl th.col-dia-fds, table.mensal-tbl td.col-dia-fds { background: #f1f5f9; }
+    table.mensal-tbl th.col-idx { width: 20px; }
+    table.mensal-tbl th.col-mat { width: 210px; text-align: left; padding-left: 4px; }
+    table.mensal-tbl th.col-ecd { width: 28px; background: #dcfce7; color: #166534; }
+    table.mensal-tbl td.cell-mat { text-align: left; padding: 3px 4px; font-weight: bold; font-size: 8px; line-height: 1.15; word-wrap: break-word; overflow-wrap: break-word; }
+    table.mensal-tbl td.cell-ecd { background: #f0fdf4; color: #166534; font-weight: bold; font-size: 8.5px; }
+    table.mensal-tbl td.cell-rubrica { height: 22px; font-size: 7px; }
+    table.mensal-tbl tr.row-visto-geral td { height: 26px; background: #fffbeb; font-weight: bold; font-size: 7.5px; color: #78350f; }
+    .dia-sem { display: block; font-size: 6.5px; font-weight: normal; color: #64748b; }
+    .obs-box { border: 1px solid #94a3b8; border-radius: 3px; padding: 6px 8px; margin-top: 8px; page-break-inside: avoid; }
+    .obs-linha { border-bottom: 1px dotted #94a3b8; height: 18px; }
+    .assinaturas { margin-top: 18px; display: flex; justify-content: space-around; page-break-inside: avoid; }
+    .assinatura-item { width: 40%; text-align: center; border-top: 1px solid #334155; padding-top: 4px; font-size: 8.5px; }
+    @media print {
+      body { padding: 0; }
+      .no-print-bar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print-bar">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <strong style="font-size:12px; color:#991b1b;">Mês de Referência:</strong>
+      <select id="selMesMensal" onchange="renderizarPlanilhaMensal()"></select>
+      <input type="number" id="inpAnoMensal" min="2020" max="2040" style="width:78px;" onchange="renderizarPlanilhaMensal()">
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button class="btn-acao-print" onclick="window.print()">&#128424; Imprimir / Salvar PDF</button>
+      <button class="btn-acao-fechar" onclick="window.close()">Fechar</button>
+    </div>
+  </div>
+  <div id="conteudoChecklistMensal"></div>
+  <` + `script>
+    const DADOS_MENSAL = ${payloadMensalJson};
+    const MESES_PT = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+    const DIAS_SEM = ['D','S','T','Q','Q','S','S'];
+    function esc(t) { return String(t || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    const selMes = document.getElementById('selMesMensal');
+    const inpAno = document.getElementById('inpAnoMensal');
+    MESES_PT.forEach((nomeM, idxM) => {
+      const opt = document.createElement('option');
+      opt.value = idxM;
+      opt.textContent = nomeM;
+      if (idxM === DADOS_MENSAL.mesInicial) opt.selected = true;
+      selMes.appendChild(opt);
+    });
+    inpAno.value = DADOS_MENSAL.anoInicial;
+
+    function renderizarPlanilhaMensal() {
+      const mes = parseInt(selMes.value, 10);
+      const ano = parseInt(inpAno.value, 10) || DADOS_MENSAL.anoInicial;
+      const qtdDias = new Date(ano, mes + 1, 0).getDate();
+      const tituloMes = MESES_PT[mes] + ' / ' + ano;
+
+      let thDias = '';
+      let tdRubricaVazia = '';
+      let tdVistoGeral = '';
+      for (let d = 1; d <= qtdDias; d++) {
+        const dow = new Date(ano, mes, d).getDay();
+        const ehFds = (dow === 0 || dow === 6);
+        const clsFds = ehFds ? ' col-dia-fds' : '';
+        const dStr = d < 10 ? ('0' + d) : String(d);
+        thDias += '<th class="' + clsFds.trim() + '">' + dStr + '<span class="dia-sem">' + DIAS_SEM[dow] + '</span></th>';
+        tdRubricaVazia += '<td class="cell-rubrica' + clsFds + '"></td>';
+        tdVistoGeral += '<td class="' + clsFds.trim() + '"></td>';
+      }
+
+      let blocosHtml = '';
+      let totalEcdGeral = 0;
+      let totalTipos = 0;
+
+      DADOS_MENSAL.grupos.forEach(g => {
+        blocosHtml += '<div class="setor-titulo">SETOR / VIATURA: ' + esc(g.setor) + '</div>';
+        g.locais.forEach(loc => {
+          let rowsHtml = '';
+          let subEcd = 0;
+          loc.materiais.forEach((m, idx) => {
+            totalTipos++;
+            subEcd += (m.ecd || 0);
+            totalEcdGeral += (m.ecd || 0);
+            rowsHtml += '<tr>' +
+              '<td>' + (idx + 1) + '</td>' +
+              '<td class="cell-mat">' + esc(m.material) + '</td>' +
+              '<td class="cell-ecd">' + (m.ecd > 0 ? m.ecd : '0') + '</td>' +
+              tdRubricaVazia +
+              '</tr>';
+          });
+          blocosHtml += '<div class="local-titulo">Compartimento / Local: ' + esc(loc.local) + ' &mdash; Subtotal ECD: ' + subEcd + '</div>' +
+            '<table class="mensal-tbl">' +
+              '<thead><tr><th class="col-idx">#</th><th class="col-mat">Material / Descrição</th><th class="col-ecd">ECD</th>' + thDias + '</tr></thead>' +
+              '<tbody>' + rowsHtml +
+                '<tr class="row-visto-geral"><td colspan="3" style="text-align:right; padding-right:6px;">RUBRICA / VISTO DO INSPETOR DO DIA:</td>' + tdVistoGeral + '</tr>' +
+              '</tbody>' +
+            '</table>';
+        });
+      });
+
+      document.getElementById('conteudoChecklistMensal').innerHTML =
+        '<div class="header">' +
+          '<h2>ESTADO DE PERNAMBUCO &bull; CORPO DE BOMBEIROS MILITAR DE PERNAMBUCO</h2>' +
+          '<h3>DIRETORIA DE LOGÍSTICA &bull; SISTEMA DE GESTÃO DE MATERIAIS E PATRIMÔNIO (SGMP)</h3>' +
+          '<h4>CHECKLIST MENSAL DE INSPEÇÃO DE MATERIAIS &mdash; CONFERÊNCIA DIÁRIA POR RUBRICA (ECD)</h4>' +
+        '</div>' +
+        '<div class="info-box">' +
+          '<div><strong>Unidade (OME):</strong> ' + esc(DADOS_MENSAL.ome) + ' &nbsp;|&nbsp; <strong>Subunidade:</strong> ' + esc(DADOS_MENSAL.subunidade) + ' &nbsp;|&nbsp; <strong>Setor / Viatura:</strong> ' + esc(DADOS_MENSAL.setor) + '</div>' +
+          '<div style="display:flex; align-items:center; gap:10px;"><span><strong>Tipos:</strong> ' + totalTipos + ' &nbsp;|&nbsp; <strong>Total ECD:</strong> ' + totalEcdGeral + '</span><span class="mes-badge">' + tituloMes + '</span></div>' +
+        '</div>' +
+        '<div style="font-size:8px; color:#475569; margin-bottom:5px;"><strong>Instrução:</strong> Realizar a conferência física dos materiais disponíveis (ECD) e apor a <strong>rubrica</strong> na interseção entre o material e o dia da inspeção. Em caso de avaria ou extravio, registrar no sistema SGMP e anotar no campo de observações abaixo.</div>' +
+        blocosHtml +
+        '<div class="obs-box">' +
+          '<div style="font-weight:bold; font-size:8.5px; margin-bottom:2px;">OBSERVAÇÕES / OCORRÊNCIAS DO MÊS (AVARIAS, EXTRAVIOS OU ALTERAÇÕES):</div>' +
+          '<div class="obs-linha"></div><div class="obs-linha"></div><div class="obs-linha"></div>' +
+        '</div>' +
+        '<div class="assinaturas">' +
+          '<div class="assinatura-item"><strong>Chefe do Setor / Responsável pela Carga</strong><br>Nome / Posto / Graduação / Matrícula</div>' +
+          '<div class="assinatura-item"><strong>Comandante da Subunidade / OME</strong><br>Visto de Conferência Mensal (' + tituloMes + ')</div>' +
+        '</div>';
+    }
+
+    renderizarPlanilhaMensal();
+    window.onload = function() {
+      setTimeout(function() { window.print(); }, 450);
+    };
+  <` + `/script>
+</body>
+</html>`);
+      janelaMensal.document.close();
     }
   
     function imprimirPlaquetaQrCodePublica() {
