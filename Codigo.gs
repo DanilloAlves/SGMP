@@ -6071,6 +6071,7 @@ function pagarMaterialDescartavel(payload) {
     var nomeMilitar = String(payload.nomeMilitar || "").trim();
     var matriculaMilitar = String(payload.matriculaMilitar || "").trim();
     var cpfMilitar = String(payload.cpfMilitar || "").trim().replace(/\D/g, "");
+    var pinRecebedor = String(payload.pinRecebedor || "").trim();
     var observacao = String(payload.observacao || "").trim();
     var cpfOperador = String(payload.cpfOperador || "").trim().replace(/\D/g, "");
     var nomeOperador = String(payload.nomeOperador || "").trim();
@@ -6081,6 +6082,16 @@ function pagarMaterialDescartavel(payload) {
     if (!material) throw new Error("Material descartável não especificado.");
     if (quantidade <= 0) throw new Error("Informe uma quantidade válida maior que zero.");
     if (!nomeMilitar) throw new Error("Selecione o militar recebedor do material descartável.");
+    if (!cpfMilitar || cpfMilitar.length !== 11) {
+      throw new Error("Informe um CPF válido (11 dígitos) do militar recebedor para validar a assinatura por PIN.");
+    }
+    if (!pinRecebedor) {
+      throw new Error("A assinatura por PIN do militar recebedor é obrigatória para confirmar o pagamento.");
+    }
+    var validacaoPin = validarPinTransacao(cpfMilitar, pinRecebedor);
+    if (!validacaoPin || !validacaoPin.valido) {
+      throw new Error((validacaoPin && validacaoPin.mensagem) ? validacaoPin.mensagem : "PIN de assinatura do recebedor inválido.");
+    }
     if (emViatura && !viaturaDestino) {
       throw new Error("Como o material será empregado em viatura, é obrigatório selecionar a viatura de destino.");
     }
@@ -6141,8 +6152,8 @@ function pagarMaterialDescartavel(payload) {
       : "Consumido (Fora de Viatura)";
 
     var notaObs = emViatura
-      ? (" | [DESCARTÁVEL EM USO - " + dataHoraBr + "] Pago a " + nomeRecebedorCompleto + " (Viatura: " + destinoFormatado + ") por " + nomeOperador + (observacao ? (" | Obs: " + observacao) : ""))
-      : (" | [DESCARTÁVEL CONSUMIDO - " + dataHoraBr + "] Pago a " + nomeRecebedorCompleto + " (Uso fora de viatura) por " + nomeOperador + (observacao ? (" | Obs: " + observacao) : ""));
+      ? (" | [DESCARTÁVEL EM USO - " + dataHoraBr + "] Pago a " + nomeRecebedorCompleto + " [Assinado via PIN] (Viatura: " + destinoFormatado + ") por " + nomeOperador + (observacao ? (" | Obs: " + observacao) : ""))
+      : (" | [DESCARTÁVEL CONSUMIDO - " + dataHoraBr + "] Pago a " + nomeRecebedorCompleto + " [Assinado via PIN] (Uso fora de viatura) por " + nomeOperador + (observacao ? (" | Obs: " + observacao) : ""));
 
     var sqlUpdate = "";
     if (emViatura) {
@@ -6190,7 +6201,7 @@ function pagarMaterialDescartavel(payload) {
           responsavelNome: nomeOperador,
           responsavelCpf: cpfOperador || "-",
           documentoRef: idDocRef,
-          observacao: "Pago a " + nomeRecebedorCompleto + " (" + identificacaoRecebedor + ")" + (emViatura ? (" | Destino: " + destinoFormatado) : " | Emprego fora de viatura (Consumido)") + (observacao ? (" | " + observacao) : "")
+          observacao: "Pago a " + nomeRecebedorCompleto + " (" + identificacaoRecebedor + ") [Assinado via PIN]" + (emViatura ? (" | Destino: " + destinoFormatado) : " | Emprego fora de viatura (Consumido)") + (observacao ? (" | " + observacao) : "")
         };
       });
       registrarHistoricoMovimentacao(eventosMov);
@@ -6205,7 +6216,7 @@ function pagarMaterialDescartavel(payload) {
     try {
       registrarLogAuditoria(
         "PAGAMENTO_DESCARTAVEL",
-        "Pagou " + quantidade + " un. de '" + material + "' na OME " + omePadrao + " para " + nomeRecebedorCompleto + " -> Status: " + novoStatus + (emViatura ? (" (" + destinoFormatado + ")") : " (Fora de viatura)")
+        "Pagou " + quantidade + " un. de '" + material + "' na OME " + omePadrao + " para " + nomeRecebedorCompleto + " (CPF " + cpfMilitar + " - Assinado via PIN) -> Status: " + novoStatus + (emViatura ? (" (" + destinoFormatado + ")") : " (Fora de viatura)")
       );
     } catch (eLog) {}
 

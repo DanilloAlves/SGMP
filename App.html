@@ -4904,10 +4904,10 @@
               </select>
             </div>
 
-            <!-- CPF Opcional -->
+            <!-- CPF do Recebedor (Obrigatório para PIN) -->
             <div class="col-md-6">
-              <label class="form-label small fw-bold text-dark">CPF do Recebedor (Opcional)</label>
-              <input type="text" class="form-control form-control-sm" id="pagDesc_cpfMilitar" placeholder="000.000.000-00" maxlength="14" oninput="if(typeof aplicarMascaraCpfInput === 'function') aplicarMascaraCpfInput(this);">
+              <label class="form-label small fw-bold text-dark">CPF do Recebedor <span class="text-danger">*</span></label>
+              <input type="text" class="form-control form-control-sm font-monospace" id="pagDesc_cpfMilitar" placeholder="000.000.000-00" maxlength="14" required oninput="if(typeof aplicarMascaraCpfInput === 'function') aplicarMascaraCpfInput(this);">
             </div>
 
             <!-- Emprego em Viatura? SIM / NÃO -->
@@ -4962,12 +4962,36 @@
               <label class="form-label small fw-bold text-dark">Observação / Finalidade (Opcional)</label>
               <input type="text" class="form-control form-control-sm" id="pagDesc_observacao" placeholder="Ex: Reposição da maleta APH, ocorrência, instrução...">
             </div>
+
+            <!-- Assinatura Eletrônica do Recebedor (PIN) -->
+            <div class="col-12">
+              <div class="p-3 bg-light border border-primary border-opacity-25 rounded">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                  <label for="pagDesc_pinRecebedor" class="form-label small fw-bold text-primary mb-0">
+                    <i class="fa-solid fa-key me-1"></i> Assinatura Eletrônica do Recebedor (PIN) <span class="text-danger">*</span>
+                  </label>
+                  <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" style="font-size: 0.7rem;">
+                    <i class="fa-solid fa-shield-halved me-1"></i> Validação obrigatória
+                  </span>
+                </div>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white text-primary"><i class="fa-solid fa-lock"></i></span>
+                  <input type="password" class="form-control fw-bold" id="pagDesc_pinRecebedor" placeholder="Digite o PIN pessoal do militar recebedor" maxlength="10" autocomplete="new-password" required>
+                  <button class="btn btn-outline-secondary" type="button" onclick="const inp=document.getElementById('pagDesc_pinRecebedor'); const ico=this.querySelector('i'); if(inp){ inp.type = inp.type==='password' ? 'text' : 'password'; if(ico){ ico.className = inp.type==='password' ? 'fa-solid fa-eye' : 'fa-solid fa-eye-slash'; } }" title="Mostrar/Ocultar PIN">
+                    <i class="fa-solid fa-eye"></i>
+                  </button>
+                </div>
+                <div class="text-muted mt-1" style="font-size: 0.74rem;">
+                  <i class="fa-solid fa-circle-info me-1"></i> O militar recebedor deve assinar o recebimento digitando seu PIN pessoal de transação (vinculado ao CPF acima).
+                </div>
+              </div>
+            </div>
           </div>
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
           <button type="submit" class="btn btn-primary btn-sm fw-bold px-4" id="btnConfirmarPagDesc">
-            <i class="fa-solid fa-check me-1"></i> Confirmar Pagamento
+            <i class="fa-solid fa-key me-1"></i> Assinar e Confirmar Pagamento
           </button>
         </div>
       </form>
@@ -8992,6 +9016,11 @@
 
     document.getElementById('pagDesc_cpfMilitar').value = '';
     document.getElementById('pagDesc_observacao').value = '';
+    const inpPinDesc = document.getElementById('pagDesc_pinRecebedor');
+    if (inpPinDesc) {
+      inpPinDesc.value = '';
+      inpPinDesc.type = 'password';
+    }
     document.getElementById('pagDesc_viaturaSim').checked = true;
     alternarDestinoViaturaDescartavel();
 
@@ -9193,7 +9222,7 @@
     });
   }
 
-  function confirmarPagamentoDescartavel(e) {
+  async function confirmarPagamentoDescartavel(e) {
     e.preventDefault();
 
     const ome = document.getElementById('pagDesc_ome').value;
@@ -9205,7 +9234,9 @@
     const nomeMilitar = optMil ? optMil.value : '';
     const postoMilitar = optMil ? (optMil.getAttribute('data-posto') || '') : '';
     const matriculaMilitar = optMil ? (optMil.getAttribute('data-matricula') || '') : '';
-    const cpfMilitar = (document.getElementById('pagDesc_cpfMilitar').value || '').trim();
+    const cpfMilitarRaw = (document.getElementById('pagDesc_cpfMilitar').value || '').trim();
+    const cpfMilitarLimpo = cpfMilitarRaw.replace(/\D/g, '');
+    const pinRecebedor = (document.getElementById('pagDesc_pinRecebedor') ? document.getElementById('pagDesc_pinRecebedor').value : '').trim();
     const emViatura = document.getElementById('pagDesc_viaturaSim').checked;
 
     const selVtr = document.getElementById('pagDesc_selectViatura');
@@ -9223,8 +9254,33 @@
       Swal.fire('Recebedor Obrigatório', 'Selecione o militar recebedor do material.', 'warning');
       return;
     }
+    if (!cpfMilitarLimpo || cpfMilitarLimpo.length !== 11) {
+      Swal.fire('CPF Obrigatório para PIN', 'Informe um CPF válido (11 dígitos) do militar recebedor para validar a assinatura por PIN.', 'warning');
+      return;
+    }
+    if (!pinRecebedor) {
+      Swal.fire('PIN Obrigatório', 'O militar recebedor deve informar seu PIN pessoal para assinar o pagamento do material.', 'warning');
+      return;
+    }
     if (emViatura && !viaturaDestino) {
       Swal.fire('Viatura Obrigatória', 'Selecione a viatura onde o material descartável será empregado.', 'warning');
+      return;
+    }
+
+    Swal.fire({
+      title: 'Validando Assinatura PIN...',
+      text: 'Verificando credencial do militar recebedor...',
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading()
+    });
+
+    const resPin = await validarPinAssinatura(cpfMilitarLimpo, pinRecebedor);
+    if (!resPin || !resPin.valido) {
+      Swal.fire(
+        'Assinatura PIN Inválida',
+        (resPin && resPin.mensagem) ? resPin.mensagem : `PIN inválido ou não cadastrado para o militar selecionado (${nomeMilitar}).`,
+        'error'
+      );
       return;
     }
 
@@ -9239,7 +9295,8 @@
       postoMilitar: postoMilitar,
       nomeMilitar: nomeMilitar,
       matriculaMilitar: matriculaMilitar,
-      cpfMilitar: cpfMilitar,
+      cpfMilitar: cpfMilitarLimpo,
+      pinRecebedor: pinRecebedor,
       observacao: observacao,
       nomeOperador: (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual && usuarioSessaoAtual.nome) ? usuarioSessaoAtual.nome : '',
       cpfOperador: (typeof usuarioSessaoAtual !== 'undefined' && usuarioSessaoAtual && usuarioSessaoAtual.cpf) ? usuarioSessaoAtual.cpf : ''
@@ -9247,7 +9304,7 @@
 
     Swal.fire({
       title: 'Registrando Pagamento...',
-      text: emViatura ? 'Atualizando status para EM USO e vinculando à viatura...' : 'Atualizando status para CONSUMIDO...',
+      text: emViatura ? 'Assinatura confirmada! Atualizando status para EM USO e vinculando à viatura...' : 'Assinatura confirmada! Atualizando status para CONSUMIDO...',
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading()
     });
@@ -9260,7 +9317,7 @@
           Swal.fire({
             icon: 'success',
             title: emViatura ? 'Material Em Uso na Viatura!' : 'Material Registrado como Consumido!',
-            text: res.mensagem || 'Pagamento efetuado com sucesso.',
+            text: res.mensagem || 'Pagamento assinado e efetuado com sucesso.',
             confirmButtonText: 'OK'
           });
           carregarMateriaisDescartaveisOme(true);
